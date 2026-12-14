@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="50%" r="65%">
+      <stop offset="0%" stop-color="#272D35"/>
+      <stop offset="100%" stop-color="#13161B"/>
+    </radialGradient>
+    <radialGradient id="gemGlow" cx="50%" cy="32%" r="34%">
+      <stop offset="0%" stop-color="#FFD885" stop-opacity="0.55"/>
+      <stop offset="100%" stop-color="#FFD885" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="silver" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#9AA4B2"/>
+      <stop offset="50%" stop-color="#4A525E"/>
+      <stop offset="100%" stop-color="#252A32"/>
+    </linearGradient>
+  </defs>
+  <rect width="256" height="256" fill="url(#bg)"/>
+  <circle cx="128" cy="84" r="76" fill="url(#gemGlow)"/>
+  <!-- Sculpted geometric ring band -->
+  <ellipse cx="128" cy="144" rx="64" ry="52" fill="none" stroke="url(#silver)" stroke-width="22"/>
+  <ellipse cx="128" cy="144" rx="54" ry="42" fill="none" stroke="#181C22" stroke-width="4"/>
+  <!-- Gold bezel & faceted gem -->
+  <polygon points="128,52 158,84 128,116 98,84" fill="#B58032"/>
+  <polygon points="128,62 148,84 128,106 108,84" fill="#FFE299"/>
+  <polygon points="128,62 148,84 128,84" fill="#FFF2C7"/>
+  <polygon points="128,84 148,84 128,106" fill="#D18E34"/>
+</svg>

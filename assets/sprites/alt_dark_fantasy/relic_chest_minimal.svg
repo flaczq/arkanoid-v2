@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="50%" r="65%">
+      <stop offset="0%" stop-color="#282B33"/>
+      <stop offset="100%" stop-color="#13161B"/>
+    </radialGradient>
+    <radialGradient id="seamGlow" cx="50%" cy="48%" r="45%">
+      <stop offset="0%" stop-color="#FFD875" stop-opacity="0.75"/>
+      <stop offset="100%" stop-color="#FFD875" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="256" height="256" fill="url(#bg)"/>
+  <circle cx="128" cy="124" r="92" fill="url(#seamGlow)"/>
+  <!-- Chest lid -->
+  <polygon points="56,88 200,88 212,122 44,122" fill="#4A525E"/>
+  <polygon points="68,68 188,68 200,88 56,88" fill="#636D7D"/>
+  <!-- Chest body -->
+  <polygon points="48,132 208,132 198,196 58,196" fill="#2A3038"/>
+  <!-- Radiant gold seam -->
+  <rect x="44" y="122" width="168" height="10" fill="#FFE08C"/>
+  <!-- Iron & gold lock clasp -->
+  <polygon points="128,112 146,132 128,154 110,132" fill="#D99B38"/>
+  <polygon points="128,120 138,132 128,144 118,132" fill="#FFF0BA"/>
+</svg>

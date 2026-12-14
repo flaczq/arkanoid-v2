@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="45%" r="65%">
+      <stop offset="0%" stop-color="#272D35"/>
+      <stop offset="100%" stop-color="#14171C"/>
+    </radialGradient>
+    <linearGradient id="steelL" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#6A7482"/>
+      <stop offset="100%" stop-color="#2C323B"/>
+    </linearGradient>
+    <linearGradient id="steelR" x1="100%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#4A525E"/>
+      <stop offset="100%" stop-color="#1D2229"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFD885"/>
+      <stop offset="100%" stop-color="#B07A2E"/>
+    </linearGradient>
+  </defs>
+  <rect width="256" height="256" fill="url(#bg)"/>
+  <!-- Crimson mantle collar -->
+  <polygon points="74,48 128,66 182,48 164,84 128,96 92,84" fill="#9E1F34"/>
+  <!-- Pauldrons -->
+  <polygon points="44,86 88,68 96,104 54,116" fill="url(#steelL)"/>
+  <polygon points="212,86 168,68 160,104 202,116" fill="url(#steelR)"/>
+  <!-- Faceted Breastplate -->
+  <polygon points="86,74 128,88 128,202 82,184 72,118" fill="url(#steelL)"/>
+  <polygon points="170,74 128,88 128,202 174,184 184,118" fill="url(#steelR)"/>
+  <!-- Gold central crest & trim -->
+  <polygon points="128,88 136,120 128,196 120,120" fill="url(#gold)"/>
+  <polygon points="128,106 144,126 128,146 112,126" fill="#FFD885" opacity="0.9"/>
+  <polygon points="128,114 136,126 128,138 120,126" fill="#B8253E"/>
+</svg>

@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="50%" r="65%">
+      <stop offset="0%" stop-color="#272A35"/>
+      <stop offset="100%" stop-color="#12141A"/>
+    </radialGradient>
+    <radialGradient id="aura" cx="50%" cy="48%" r="42%">
+      <stop offset="0%" stop-color="#FFD478" stop-opacity="0.35"/>
+      <stop offset="100%" stop-color="#FFD478" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="256" height="256" fill="url(#bg)"/>
+  <circle cx="128" cy="126" r="95" fill="url(#aura)"/>
+  <!-- Obelisk monolith -->
+  <polygon points="128,28 164,84 152,208 128,228" fill="#2B313B"/>
+  <polygon points="128,28 92,84 104,208 128,228" fill="#4D5666"/>
+  <!-- Glowing geometric rune inlay -->
+  <polygon points="128,68 144,116 128,164 112,116" fill="none" stroke="#FFD678" stroke-width="3.5"/>
+  <polygon points="128,94 136,116 128,138 120,116" fill="#E62C4B"/>
+</svg>

@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="50%" r="65%">
+      <stop offset="0%" stop-color="#282B33"/>
+      <stop offset="100%" stop-color="#13161B"/>
+    </radialGradient>
+    <radialGradient id="glow" cx="50%" cy="56%" r="36%">
+      <stop offset="0%" stop-color="#E62445" stop-opacity="0.55"/>
+      <stop offset="100%" stop-color="#E62445" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="gold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFE094"/>
+      <stop offset="100%" stop-color="#9E6E28"/>
+    </linearGradient>
+  </defs>
+  <rect width="256" height="256" fill="url(#bg)"/>
+  <circle cx="128" cy="144" r="88" fill="url(#glow)"/>
+  <!-- Geometric chain -->
+  <polyline points="72,34 128,84 184,34" fill="none" stroke="url(#gold)" stroke-width="5"/>
+  <!-- Outer diamond gold setting -->
+  <polygon points="128,74 188,144 128,214 68,144" fill="#232830" stroke="url(#gold)" stroke-width="6"/>
+  <!-- Faceted Crimson Crystal -->
+  <polygon points="128,94 166,144 128,194 90,144" fill="#C21D3A"/>
+  <polygon points="128,94 166,144 128,144" fill="#EB3858"/>
+  <polygon points="128,94 90,144 128,144" fill="#E02848"/>
+  <polygon points="128,144 166,144 128,194" fill="#7D1023"/>
+  <polygon points="128,114 146,144 128,166 110,144" fill="#FF8AA0" opacity="0.55"/>
+</svg>

@@ -1,0 +1,38 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/entities/arena.gd" id="1_arena"]
+[ext_resource type="Texture2D" path="res://assets/sprites/arena_bg.png" id="2_bg"]
+[ext_resource type="Script" path="res://scripts/entities/hero.gd" id="3_hero"]
+[ext_resource type="Script" path="res://scripts/entities/ball.gd" id="4_ball"]
+
+[node name="Arena" type="Node2D"]
+script = ExtResource("1_arena")
+
+[node name="ArenaBg" type="TextureRect" parent="."]
+offset_right = 860.0
+offset_bottom = 720.0
+mouse_filter = 2
+modulate = Color(0.68, 0.62, 0.72, 1)
+texture = ExtResource("2_bg")
+expand_mode = 1
+stretch_mode = 6
+
+[node name="PlayfieldLayer" type="Node2D" parent="."]
+
+[node name="BricksContainer" type="Node2D" parent="PlayfieldLayer"]
+
+[node name="EnemiesContainer" type="Node2D" parent="PlayfieldLayer"]
+
+[node name="ProjectilesContainer" type="Node2D" parent="PlayfieldLayer"]
+
+[node name="DropsContainer" type="Node2D" parent="PlayfieldLayer"]
+
+[node name="VfxContainer" type="Node2D" parent="PlayfieldLayer"]
+
+[node name="Hero" type="Node2D" parent="PlayfieldLayer"]
+position = Vector2(430, 596)
+script = ExtResource("3_hero")
+
+[node name="Ball" type="Node2D" parent="PlayfieldLayer"]
+position = Vector2(430, 550)
+script = ExtResource("4_ball")

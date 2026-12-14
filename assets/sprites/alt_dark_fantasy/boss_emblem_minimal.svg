@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="50%" r="65%">
+      <stop offset="0%" stop-color="#2A242D"/>
+      <stop offset="100%" stop-color="#131117"/>
+    </radialGradient>
+    <linearGradient id="gold" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFE08C"/>
+      <stop offset="100%" stop-color="#A87028"/>
+    </linearGradient>
+  </defs>
+  <rect width="256" height="256" fill="url(#bg)"/>
+  <!-- Crown spires -->
+  <polygon points="62,92 80,40 106,82" fill="url(#gold)"/>
+  <polygon points="104,80 128,28 152,80" fill="url(#gold)"/>
+  <polygon points="150,82 176,40 194,92" fill="url(#gold)"/>
+  <!-- Faceted dark steel helm -->
+  <polygon points="68,90 128,74 128,218 76,178" fill="#464E5A"/>
+  <polygon points="188,90 128,74 128,218 180,178" fill="#2A3038"/>
+  <!-- Crimson visor slit & glowing eyes -->
+  <polygon points="84,126 128,136 172,126 164,142 128,150 92,142" fill="#13151A"/>
+  <polygon points="96,130 116,135 112,140 94,137" fill="#FF3856"/>
+  <polygon points="160,130 140,135 144,140 162,137" fill="#FF3856"/>
+</svg>

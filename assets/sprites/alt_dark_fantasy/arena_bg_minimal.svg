@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 720" width="860" height="720">
+  <defs>
+    <radialGradient id="floorGrad" cx="50%" cy="50%" r="70%">
+      <stop offset="0%" stop-color="#22262E"/>
+      <stop offset="65%" stop-color="#171A20"/>
+      <stop offset="100%" stop-color="#0E1015"/>
+    </radialGradient>
+    <radialGradient id="crimsonCorner" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#A8243A" stop-opacity="0.32"/>
+      <stop offset="100%" stop-color="#A8243A" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="goldTrim" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#E8B968" stop-opacity="0.55"/>
+      <stop offset="50%" stop-color="#9A7234" stop-opacity="0.25"/>
+      <stop offset="100%" stop-color="#E8B968" stop-opacity="0.55"/>
+    </linearGradient>
+  </defs>
+  <rect width="860" height="720" fill="url(#floorGrad)"/>
+  <!-- Subtle geometric stone tiles -->
+  <g stroke="#2C313B" stroke-width="1.5" opacity="0.55">
+    <line x1="140" y1="0" x2="140" y2="720"/>
+    <line x1="285" y1="0" x2="285" y2="720"/>
+    <line x1="430" y1="0" x2="430" y2="720"/>
+    <line x1="575" y1="0" x2="575" y2="720"/>
+    <line x1="720" y1="0" x2="720" y2="720"/>
+    <line x1="0" y1="144" x2="860" y2="144"/>
+    <line x1="0" y1="288" x2="860" y2="288"/>
+    <line x1="0" y1="432" x2="860" y2="432"/>
+    <line x1="0" y1="576" x2="860" y2="576"/>
+  </g>
+  <!-- Ambient crimson corner glows -->
+  <circle cx="40" cy="80" r="180" fill="url(#crimsonCorner)"/>
+  <circle cx="820" cy="80" r="180" fill="url(#crimsonCorner)"/>
+  <circle cx="40" cy="680" r="180" fill="url(#crimsonCorner)"/>
+  <circle cx="820" cy="680" r="180" fill="url(#crimsonCorner)"/>
+  <!-- Minimalist center octagonal compass inlay -->
+  <g transform="translate(430,385)" fill="none">
+    <circle r="138" stroke="#343A46" stroke-width="2" opacity="0.65"/>
+    <circle r="112" stroke="url(#goldTrim)" stroke-width="1.5" opacity="0.55"/>
+    <polygon points="0,-124 88,-88 124,0 88,88 0,124 -88,88 -124,0 -88,-88" stroke="#3B4250" stroke-width="2" opacity="0.6"/>
+    <polygon points="0,-78 22,-22 78,0 22,22 0,78 -22,22 -78,0 -22,-22" fill="#1C2028" stroke="#8C6B35" stroke-width="1.2" opacity="0.5"/>
+  </g>
+  <!-- Sleek geometric border trim -->
+  <rect x="26" y="72" width="808" height="626" fill="none" stroke="url(#goldTrim)" stroke-width="2"/>
+  <polygon points="26,120 74,72 26,72" fill="#8E2235" opacity="0.65"/>
+  <polygon points="834,120 786,72 834,72" fill="#8E2235" opacity="0.65"/>
+  <polygon points="26,650 74,698 26,698" fill="#8E2235" opacity="0.65"/>
+  <polygon points="834,650 786,698 834,698" fill="#8E2235" opacity="0.65"/>
+</svg>

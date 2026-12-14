@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="50%" r="65%">
+      <stop offset="0%" stop-color="#282932"/>
+      <stop offset="100%" stop-color="#12141A"/>
+    </radialGradient>
+  </defs>
+  <rect width="256" height="256" fill="url(#bg)"/>
+  <!-- Flowing crimson mantle planes -->
+  <polygon points="56,148 128,120 200,148 214,224 128,202 42,224" fill="#9E1D34"/>
+  <polygon points="128,120 200,148 214,224 128,202" fill="#701224"/>
+  <!-- Clean geometric silver-ivory helm -->
+  <polygon points="128,42 168,86 156,158 128,176" fill="#BCC2CC"/>
+  <polygon points="128,42 88,86 100,158 128,176" fill="#EBE8E1"/>
+  <!-- Eyes -->
+  <polygon points="100,104 118,110 112,118 98,112" fill="#E6203E"/>
+  <polygon points="156,104 138,110 144,118 158,112" fill="#E6203E"/>
+  <!-- Gold chest clasp -->
+  <polygon points="128,174 140,188 128,202 116,188" fill="#FFD26E"/>
+</svg>

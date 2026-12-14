@@ -1,0 +1,211 @@
+class_name LootGenerator
+extends RefCounted
+
+const SERIES_LIST: Array[String] = ["crimson", "iron", "storm", "sun"]
+const GEAR_SLOTS: Array[int] = [
+	ItemData.SlotType.WEAPON,
+	ItemData.SlotType.HELM,
+	ItemData.SlotType.ARMOR,
+	ItemData.SlotType.OFFHAND,
+	ItemData.SlotType.BOOTS,
+]
+const RELIC_SLOTS: Array[int] = [
+	ItemData.SlotType.CARROT,
+	ItemData.SlotType.ROPE,
+	ItemData.SlotType.WHETSTONE,
+	ItemData.SlotType.BUCKLER,
+	ItemData.SlotType.DAGGER,
+	ItemData.SlotType.HERB,
+	ItemData.SlotType.FLINT,
+	ItemData.SlotType.RING,
+]
+
+static var _next_id: int = 1
+
+
+static func generate_item(wave: int = 1, min_rarity: int = ItemData.Rarity.NORMAL) -> ItemData:
+	return generate_relic(wave, min_rarity)
+
+
+static func generate_gear(wave: int = 1, min_rarity: int = ItemData.Rarity.NORMAL, forced_slot: int = -1) -> ItemData:
+	var rarity: int = _roll_rarity(wave, min_rarity)
+	var slot: int = forced_slot if forced_slot >= 0 else GEAR_SLOTS[randi() % GEAR_SLOTS.size()]
+	var item := ItemData.new()
+	item.id = "gear_%d" % _next_id
+	_next_id += 1
+	item.slot_type = slot as ItemData.SlotType
+	item.rarity = rarity as ItemData.Rarity
+	item.set_house = ItemData.SetHouse.NONE
+	item.item_level = maxi(1, wave)
+	item.base_size = ItemData.default_size_for_slot(item.slot_type)
+	item.rotation = 0
+	item.series_id = SERIES_LIST[randi() % SERIES_LIST.size()]
+	item.icon_path = _pick_icon(slot)
+	item.special_perk = _roll_perk(slot, rarity)
+	item.display_name = _build_name(slot, rarity, item.series_id, item.special_perk)
+	item.modifiers = _roll_modifiers(slot, rarity, wave)
+	item.flavor_text = ""
+	return item
+
+
+static func generate_relic(wave: int = 1, min_rarity: int = ItemData.Rarity.NORMAL) -> ItemData:
+	var rarity: int = _roll_rarity(wave, min_rarity)
+	var slot: int = RELIC_SLOTS[randi() % RELIC_SLOTS.size()]
+	var item := ItemData.new()
+	item.id = "relic_%d" % _next_id
+	_next_id += 1
+	item.slot_type = slot as ItemData.SlotType
+	item.rarity = rarity as ItemData.Rarity
+	item.set_house = ItemData.SetHouse.NONE
+	item.item_level = maxi(1, wave)
+	item.base_size = ItemData.default_size_for_slot(item.slot_type)
+	item.rotation = 0
+	item.series_id = ""
+	item.icon_path = _pick_icon(slot)
+	item.special_perk = _roll_perk(slot, rarity)
+	item.display_name = _build_name(slot, rarity, "", item.special_perk)
+	item.modifiers = {}
+	item.flavor_text = ""
+	return item
+
+
+static func create_starter_items() -> Array[ItemData]:
+	return []
+
+
+static func create_tutorial_carrot() -> ItemData:
+	var item := ItemData.new()
+	item.id = "tut_carrot_%d" % _next_id
+	_next_id += 1
+	item.slot_type = ItemData.SlotType.CARROT
+	item.rarity = ItemData.Rarity.NORMAL
+	item.item_level = 1
+	item.base_size = ItemData.default_size_for_slot(ItemData.SlotType.CARROT)
+	item.display_name = "Marchewka"
+	return item
+
+
+static func create_tutorial_rope() -> ItemData:
+	var item := ItemData.new()
+	item.id = "tut_rope_%d" % _next_id
+	_next_id += 1
+	item.slot_type = ItemData.SlotType.ROPE
+	item.rarity = ItemData.Rarity.NORMAL
+	item.item_level = 1
+	item.base_size = ItemData.default_size_for_slot(ItemData.SlotType.ROPE)
+	item.display_name = "Sznurek"
+	return item
+
+
+static func create_tutorial_whetstone() -> ItemData:
+	var item := ItemData.new()
+	item.id = "tut_whet_%d" % _next_id
+	_next_id += 1
+	item.slot_type = ItemData.SlotType.WHETSTONE
+	item.rarity = ItemData.Rarity.NORMAL
+	item.item_level = 1
+	item.base_size = ItemData.default_size_for_slot(ItemData.SlotType.WHETSTONE)
+	item.display_name = "Osełka"
+	return item
+
+
+static func _roll_perk(slot: int, rarity: int) -> String:
+	if rarity < ItemData.Rarity.RARE:
+		return ""
+	match slot:
+		ItemData.SlotType.BOOTS:
+			return "dodge_roll"
+		ItemData.SlotType.WEAPON:
+			return "double_shot"
+		ItemData.SlotType.ARMOR, ItemData.SlotType.OFFHAND:
+			return "auto_shield"
+		ItemData.SlotType.DAGGER:
+			return "ricochet"
+	return ""
+
+
+static func _roll_rarity(wave: int, min_rarity: int) -> int:
+	var wave_bonus: float = float(maxi(0, wave - 1)) * 0.05
+	var roll: float = randf()
+	var rolled: int = ItemData.Rarity.NORMAL
+	if roll < minf(0.10, 0.02 + wave_bonus * 0.45):
+		rolled = ItemData.Rarity.UNIQUE
+	elif roll < minf(0.32, 0.14 + wave_bonus * 0.85):
+		rolled = ItemData.Rarity.RARE
+	elif roll < minf(0.72, 0.45 + wave_bonus):
+		rolled = ItemData.Rarity.MAGIC
+	return maxi(rolled, min_rarity)
+
+
+static func _pick_icon(slot: int) -> String:
+	match slot:
+		ItemData.SlotType.WEAPON, ItemData.SlotType.DAGGER:
+			return "res://assets/sprites/icons/icon_weapon.png"
+		ItemData.SlotType.ARMOR, ItemData.SlotType.HELM, ItemData.SlotType.OFFHAND, ItemData.SlotType.BUCKLER:
+			return "res://assets/sprites/icons/icon_armor.png"
+		ItemData.SlotType.BOOTS:
+			return "res://assets/sprites/icons/icon_boots.png"
+		_:
+			return "res://assets/sprites/icons/icon_ring.png"
+
+
+static func _build_name(slot: int, rarity: int, sid: String, perk: String) -> String:
+	if rarity >= ItemData.Rarity.RARE and not perk.is_empty():
+		match perk:
+			"dodge_roll": return "Buty Przewrotu"
+			"double_shot": return "Bliźniacze Ostrze"
+			"auto_shield": return "Pawęż Tarczy" if slot == ItemData.SlotType.OFFHAND else "Kirys Tarczy"
+			"ricochet": return "Sztylet Rykoszetu"
+
+	if not sid.is_empty():
+		var adj: String = ""
+		match sid:
+			"crimson": adj = "Szkarłatny" if slot in [ItemData.SlotType.WEAPON, ItemData.SlotType.HELM] else ("Szkarłatna" if slot in [ItemData.SlotType.ARMOR, ItemData.SlotType.OFFHAND] else "Szkarłatne")
+			"iron": adj = "Żelazny" if slot in [ItemData.SlotType.WEAPON, ItemData.SlotType.HELM] else ("Żelazna" if slot in [ItemData.SlotType.ARMOR, ItemData.SlotType.OFFHAND] else "Żelazne")
+			"storm": adj = "Burzowy" if slot in [ItemData.SlotType.WEAPON, ItemData.SlotType.HELM] else ("Burzowa" if slot in [ItemData.SlotType.ARMOR, ItemData.SlotType.OFFHAND] else "Burzowe")
+			"sun": adj = "Słoneczny" if slot in [ItemData.SlotType.WEAPON, ItemData.SlotType.HELM] else ("Słoneczna" if slot in [ItemData.SlotType.ARMOR, ItemData.SlotType.OFFHAND] else "Słoneczne")
+		match slot:
+			ItemData.SlotType.WEAPON: return "%s Miecz" % adj
+			ItemData.SlotType.HELM: return "%s Hełm" % adj
+			ItemData.SlotType.ARMOR: return "%s Zbroja" % adj
+			ItemData.SlotType.OFFHAND: return "%s Tarcza" % adj
+			ItemData.SlotType.BOOTS: return "%s Buty" % adj
+
+	match slot:
+		ItemData.SlotType.CARROT: return "Marchewka"
+		ItemData.SlotType.ROPE: return "Sznurek"
+		ItemData.SlotType.WHETSTONE: return "Osełka"
+		ItemData.SlotType.BUCKLER: return "Puklerz"
+		ItemData.SlotType.DAGGER: return "Sztylet"
+		ItemData.SlotType.HERB: return "Zioło"
+		ItemData.SlotType.FLINT: return "Krzesiwo"
+		ItemData.SlotType.RING: return "Pierścień"
+	return "Przedmiot"
+
+
+static func _roll_modifiers(slot: int, rarity: int, wave: int) -> Dictionary:
+	var mods: Dictionary = {}
+
+	match slot:
+		ItemData.SlotType.WEAPON:
+			mods["attack_damage"] = float(1 + int(rarity >= ItemData.Rarity.RARE) + int(wave >= 4))
+			mods["attack_range"] = 2.0 if rarity >= ItemData.Rarity.RARE else 1.0
+		ItemData.SlotType.HELM:
+			mods["max_hp"] = float(2 + int(rarity) + int(wave / 3))
+			if rarity >= ItemData.Rarity.MAGIC:
+				mods["attack_damage"] = 1.0
+		ItemData.SlotType.ARMOR:
+			mods["max_hp"] = float(3 + int(rarity) + int(wave / 2))
+			if rarity >= ItemData.Rarity.RARE:
+				mods["attack_damage"] = 1.0
+		ItemData.SlotType.OFFHAND:
+			if randf() < 0.65:
+				mods["max_hp"] = float(2 + int(rarity) + int(wave / 3))
+			else:
+				mods["attack_damage"] = float(1 + int(rarity >= ItemData.Rarity.RARE))
+				mods["move_speed"] = 1.0
+		ItemData.SlotType.BOOTS:
+			mods["move_speed"] = float(2 + int(rarity >= ItemData.Rarity.MAGIC) + int(rarity >= ItemData.Rarity.RARE))
+			if rarity >= ItemData.Rarity.RARE:
+				mods["max_hp"] = 2.0
+	return mods
