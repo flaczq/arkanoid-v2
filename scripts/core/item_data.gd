@@ -122,19 +122,19 @@ func get_size_label() -> String:
 
 
 func has_adjacency_synergy() -> bool:
-	return is_relic()
+	return true
 
 
 static func get_series_name(sid: String) -> String:
 	match sid:
 		"iron":
-			return "Żelazna"
+			return "Kogucia"
 		"crimson":
-			return "Szkarłatna"
+			return "Leśna"
 		"storm":
-			return "Burzowa"
+			return "Pierzasta"
 		"sun":
-			return "Słoneczna"
+			return "Złotego Ziarna"
 	return ""
 
 
@@ -154,35 +154,43 @@ static func get_series_color(sid: String) -> Color:
 static func get_series_bonus_desc(sid: String) -> String:
 	match sid:
 		"crimson":
-			return "Seria Szkarłatna (2+): +1 Atak, +2 Szybkość"
+			return "Seria Leśna (2+): +1 Atak, +2 Szybkość"
 		"iron":
-			return "Seria Żelazna (2+): +4 Zdrowie, +1 Atak"
+			return "Seria Kogucia (2+): +4 Zdrowie, +1 Atak"
 		"storm":
-			return "Seria Burzowa (2+): +2 Szybkość, +22% Szybkość ataku"
+			return "Seria Pierzasta (2+): +2 Szybkość, +22% Szybkość dziobania"
 		"sun":
-			return "Seria Słoneczna (2+): +3 Zdrowie i Tarcza"
+			return "Seria Złotego Ziarna (2+): +3 Zdrowie i Tarcza"
 	return ""
 
 
-func get_relic_effect_lines() -> PackedStringArray:
+func get_tooltip_lines() -> PackedStringArray:
+	var lines: PackedStringArray = get_modifier_lines()
 	match slot_type:
 		SlotType.CARROT:
-			return PackedStringArray(["+1 HP, +2 Szybkość (2s)"])
+			lines.append("+1 HP, +2 Szybkość (2s)")
 		SlotType.ROPE:
-			return PackedStringArray(["+25% Szybkość ataku (2.5s)"])
+			lines.append("+25% Szybkość dziobania (2.5s)")
 		SlotType.WHETSTONE:
-			return PackedStringArray(["+1 Atak (3s)"])
+			lines.append("+1 Atak (3s)")
 		SlotType.BUCKLER:
-			return PackedStringArray(["Tarcza: blokuje 1 cios (3s)"])
+			lines.append("Blokuje 1 cios (3s)")
 		SlotType.DAGGER:
-			return PackedStringArray(["Rzut sztyletem (100% Ataku)"])
+			lines.append("Rzut jajkiem (100% Ataku)")
 		SlotType.HERB:
-			return PackedStringArray(["Leczy +2 HP"])
+			lines.append("Leczy +2 HP")
 		SlotType.FLINT:
-			return PackedStringArray(["Podpala cios (+1 Atak)"])
+			lines.append("+1 Atak (pikantny ogień)")
 		SlotType.RING:
-			return PackedStringArray(["+1 Atak, +1 Szybkość (2.5s)"])
-	return PackedStringArray()
+			lines.append("+1 Atak, +1 Szybkość (2.5s)")
+		SlotType.OFFHAND:
+			if float(modifiers.get("max_hp", 0.0)) > 0.0:
+				lines.append("Blokuje 1 cios (co cykl)")
+	return lines
+
+
+func get_relic_effect_lines() -> PackedStringArray:
+	return get_tooltip_lines()
 
 
 func get_synergy_description() -> String:
@@ -192,13 +200,13 @@ func get_synergy_description() -> String:
 func get_perk_description() -> String:
 	match special_perk:
 		"dodge_roll":
-			return "★ Przewrót: automatyczny unik pocisku"
+			return "★ Zryw Skrzydeł: szansa na unik ciosu"
 		"double_shot":
-			return "★ Fala Ostrza: szersze cięcie"
+			return "★ Fala Piór: mocniejsze dziobnięcie"
 		"auto_shield":
-			return "★ Tarcza: blokuje 1 trafienie co 8s"
+			return "★ Puchowa Osłona: blokuje 1 cios co 8s"
 		"ricochet":
-			return "★ Rykoszet: odbija rzut ostrzem"
+			return "★ Odbicie: rykoszetujący rzut jajkiem"
 		"ring_amp":
 			return "★ Wzmacnia sąsiadów (+30%)"
 	return ""
@@ -217,57 +225,70 @@ static func are_items_adjacent(item_a: ItemData, pos_a: Vector2i, item_b: ItemDa
 
 
 static func get_combo_between(a: ItemData, b: ItemData) -> Dictionary:
-	if a == null or b == null or a == b or not a.is_relic() or not b.is_relic():
+	if a == null or b == null or a == b:
 		return {}
 	if a.slot_type == b.slot_type:
 		return {}
 	var rar: int = maxi(int(a.rarity), int(b.rarity))
 	if a.slot_type == SlotType.RING or b.slot_type == SlotType.RING:
-		return {"id": "ring_amp", "name": "Złoty Wzmacniacz", "atk": 0, "hp": 0, "spd": 0, "ring_amp": 0.35, "desc": "+35% siły sąsiedniego przedmiotu"}
+		return {"id": "ring_amp", "name": "Gdakanie Mocy", "atk": 0, "hp": 0, "spd": 0, "ring_amp": 0.35, "desc": "+35% siły sąsiedniego przedmiotu"}
 
 	var t1: int = mini(int(a.slot_type), int(b.slot_type))
 	var t2: int = maxi(int(a.slot_type), int(b.slot_type))
+	# Gear + Gear / Relic combos
+	if t1 == SlotType.WEAPON and t2 == SlotType.BOOTS:
+		return {"id": "charge", "name": "Kogucia Szarża", "atk": 1, "spd": 2, "hp": 0, "ring_amp": 0.0, "desc": "+1 Atak, +2 Szybkość"}
+	if t1 == SlotType.WEAPON and t2 == SlotType.WHETSTONE:
+		return {"id": "sharpen", "name": "Ostra Ostroga", "atk": 2, "spd": 0, "hp": 0, "ring_amp": 0.0, "desc": "+2 Atak"}
+	if t1 == SlotType.WEAPON and t2 == SlotType.FLINT:
+		return {"id": "fire_edge", "name": "Ognisty Pazur", "atk": 2, "spd": 0, "hp": 0, "ring_amp": 0.0, "desc": "+2 Atak"}
+	if t1 == SlotType.WEAPON and t2 == SlotType.OFFHAND:
+		return {"id": "fencing", "name": "Taniec Skrzydeł", "atk": 1, "spd": 0, "hp": 2, "ring_amp": 0.0, "desc": "+2 Zdrowie, +1 Atak"}
+	if t1 == SlotType.HELM and t2 == SlotType.ARMOR:
+		return {"id": "plate", "name": "Puchowa Skorupa", "atk": 0, "spd": 0, "hp": 4, "ring_amp": 0.0, "desc": "+4 Zdrowie"}
+	if t1 == SlotType.ARMOR and t2 == SlotType.BOOTS:
+		return {"id": "advance", "name": "Szybki Lot", "atk": 0, "spd": 1, "hp": 2, "ring_amp": 0.0, "desc": "+2 Zdrowie, +1 Szybkość"}
 	if t1 == SlotType.CARROT and t2 == SlotType.ROPE:
 		var v: int = 2 + mini(rar, 2)
-		return {"id": "carrot_stick", "name": "Marchewka na Kiju", "spd": v, "atk": 0, "hp": 0, "ring_amp": 0.0, "desc": "+%d Szybkość" % v}
+		return {"id": "carrot_stick", "name": "Zdrowy Dziób", "spd": v, "atk": 0, "hp": 0, "ring_amp": 0.0, "desc": "+%d Szybkość" % v}
 	if t1 == SlotType.CARROT and t2 == SlotType.HERB:
 		var v: int = 3 + rar
-		return {"id": "hearty_meal", "name": "Krzepki Posiłek", "hp": v, "atk": 0, "spd": 0, "ring_amp": 0.0, "desc": "+%d Zdrowie" % v}
+		return {"id": "hearty_meal", "name": "Królewska Pasza", "hp": v, "atk": 0, "spd": 0, "ring_amp": 0.0, "desc": "+%d Zdrowie" % v}
 	if t1 == SlotType.CARROT and t2 == SlotType.FLINT:
 		var v: int = 2 + rar
-		return {"id": "roasted_meal", "name": "Pieczony Posiłek", "hp": v, "atk": 1, "spd": 0, "ring_amp": 0.0, "desc": "+%d Zdrowie, +1 Atak" % v}
+		return {"id": "roasted_meal", "name": "Pikantna Pasza", "hp": v, "atk": 1, "spd": 0, "ring_amp": 0.0, "desc": "+%d Zdrowie, +1 Atak" % v}
 	if t1 == SlotType.WHETSTONE and t2 == SlotType.DAGGER:
 		var v: int = 1 + mini(rar, 2)
-		return {"id": "keen_blade", "name": "Ostre Ostrze", "atk": v, "hp": 0, "spd": 0, "ring_amp": 0.0, "desc": "+%d Atak, przebicie sztyletu" % v}
+		return {"id": "keen_blade", "name": "Twarda Skorupka", "atk": v, "hp": 0, "spd": 0, "ring_amp": 0.0, "desc": "+%d Atak, przebijające jajko" % v}
 	if t1 == SlotType.WHETSTONE and t2 == SlotType.FLINT:
 		var v: int = 2 + mini(rar, 2)
-		return {"id": "forge_spark", "name": "Iskra Kuźni", "atk": v, "hp": 0, "spd": 0, "ring_amp": 0.0, "desc": "+%d Atak" % v}
+		return {"id": "forge_spark", "name": "Gorący Kamyk", "atk": v, "hp": 0, "spd": 0, "ring_amp": 0.0, "desc": "+%d Atak" % v}
 	if t1 == SlotType.WHETSTONE and t2 == SlotType.BUCKLER:
 		var v: int = 3 + rar
-		return {"id": "forged_shield", "name": "Kuta Tarcza", "hp": v, "atk": 1, "spd": 0, "ring_amp": 0.0, "desc": "+%d Zdrowie, +1 Atak" % v}
+		return {"id": "forged_shield", "name": "Kamykowe Gniazdo", "hp": v, "atk": 1, "spd": 0, "ring_amp": 0.0, "desc": "+%d Zdrowie, +1 Atak" % v}
 	if t1 == SlotType.BUCKLER and t2 == SlotType.DAGGER:
 		var v: int = 2 + rar
-		return {"id": "shield_bash", "name": "Kontra z Tarczą", "hp": v, "atk": 1, "spd": 0, "ring_amp": 0.0, "desc": "+%d Zdrowie, +1 Atak" % v}
+		return {"id": "shield_bash", "name": "Obrona Gniazda", "hp": v, "atk": 1, "spd": 0, "ring_amp": 0.0, "desc": "+%d Zdrowie, +1 Atak" % v}
 	if t1 == SlotType.DAGGER and t2 == SlotType.FLINT:
 		var v: int = 1 + mini(rar, 2)
-		return {"id": "fire_dagger", "name": "Ognisty Sztylet", "atk": v, "hp": 0, "spd": 0, "ring_amp": 0.0, "desc": "+%d Atak, wybuch sztyletu" % v}
+		return {"id": "fire_dagger", "name": "Wybuchowe Jajo", "atk": v, "hp": 0, "spd": 0, "ring_amp": 0.0, "desc": "+%d Atak, wybuch jajka" % v}
 	if t1 == SlotType.ROPE and t2 == SlotType.DAGGER:
-		return {"id": "harpoon", "name": "Harpun", "atk": 1, "hp": 0, "spd": 1, "ring_amp": 0.0, "desc": "+1 Atak, +1 Szybkość, podwójny sztylet"}
+		return {"id": "harpoon", "name": "Podwójne Znoszenie", "atk": 1, "hp": 0, "spd": 1, "ring_amp": 0.0, "desc": "+1 Atak, +1 Szybkość, podwójne jajko"}
 	if t1 == SlotType.DAGGER and t2 == SlotType.HERB:
 		var v: int = 1 + mini(rar, 2)
-		return {"id": "poison_blade", "name": "Zatrute Ostrze", "atk": v, "hp": 0, "spd": 0, "ring_amp": 0.0, "desc": "+%d Atak" % v}
+		return {"id": "poison_blade", "name": "Ziołowe Jajo", "atk": v, "hp": 0, "spd": 0, "ring_amp": 0.0, "desc": "+%d Atak" % v}
 	if t1 == SlotType.ROPE and t2 == SlotType.BUCKLER:
 		var v: int = 4 + rar
-		return {"id": "bound_shield", "name": "Wiązana Tarcza", "hp": v, "atk": 0, "spd": 0, "ring_amp": 0.0, "desc": "+%d Zdrowie, dłuższa tarcza" % v}
+		return {"id": "bound_shield", "name": "Ciepłe Gniazdko", "hp": v, "atk": 0, "spd": 0, "ring_amp": 0.0, "desc": "+%d Zdrowie, dłuższa osłona" % v}
 	if t1 == SlotType.ROPE and t2 == SlotType.FLINT:
 		var v: int = 1 + mini(rar, 1)
-		return {"id": "fuse_spark", "name": "Lont", "atk": 1, "hp": 0, "spd": v, "ring_amp": 0.0, "desc": "+1 Atak, +%d Szybkość" % v}
+		return {"id": "fuse_spark", "name": "Pikantny Robak", "atk": 1, "hp": 0, "spd": v, "ring_amp": 0.0, "desc": "+1 Atak, +%d Szybkość" % v}
 	if t1 == SlotType.BUCKLER and t2 == SlotType.HERB:
 		var v: int = 3 + rar
-		return {"id": "verdant_ward", "name": "Zielona Osłona", "hp": v, "atk": 0, "spd": 0, "ring_amp": 0.0, "desc": "+%d Zdrowie, tarcza leczy +1 HP" % v}
+		return {"id": "verdant_ward", "name": "Ziołowe Gniazdo", "hp": v, "atk": 0, "spd": 0, "ring_amp": 0.0, "desc": "+%d Zdrowie, osłona leczy +1 HP" % v}
 	if t1 == SlotType.BUCKLER and t2 == SlotType.FLINT:
 		var v: int = 2 + rar
-		return {"id": "ember_shield", "name": "Żarząca Tarcza", "hp": v, "atk": 1, "spd": 0, "ring_amp": 0.0, "desc": "+%d Zdrowie, +1 Atak" % v}
+		return {"id": "ember_shield", "name": "Ciepłe Piórka", "hp": v, "atk": 1, "spd": 0, "ring_amp": 0.0, "desc": "+%d Zdrowie, +1 Atak" % v}
 	return {}
 
 
@@ -306,31 +327,31 @@ func get_rarity_label() -> String:
 func get_slot_label() -> String:
 	match slot_type:
 		SlotType.WEAPON:
-			return "BROŃ"
+			return "OSTROGA"
 		SlotType.HELM:
-			return "HEŁM"
+			return "SKORUPKA"
 		SlotType.ARMOR:
-			return "ZBROJA"
+			return "PUCHOWA ZBROJA"
 		SlotType.OFFHAND:
-			return "DRUGA RĘKA"
+			return "SKRZYDŁO"
 		SlotType.BOOTS:
-			return "BUTY"
+			return "ŁAPKI"
 		SlotType.CARROT:
 			return "MARCHEWKA"
 		SlotType.ROPE:
-			return "SZNUREK"
+			return "DŻDŻOWNICA"
 		SlotType.WHETSTONE:
-			return "OSEŁKA"
+			return "KAMYK"
 		SlotType.BUCKLER:
-			return "PUKLERZ"
+			return "GNIAZDO"
 		SlotType.DAGGER:
-			return "SZTYLET"
+			return "JAJKO"
 		SlotType.HERB:
-			return "ZIOŁO"
+			return "ZIARNO"
 		SlotType.FLINT:
-			return "KRZESIWO"
+			return "PAPRYCZKA"
 		SlotType.RING:
-			return "PIERŚCIEŃ"
+			return "DZWONEK"
 	return "PRZEDMIOT"
 
 

@@ -26,7 +26,7 @@ theme_override_constants/separation = 0
 [node name="ArenaHost" type="Control" parent="RootHBox"]
 custom_minimum_size = Vector2(860, 720)
 layout_mode = 2
-mouse_filter = 2
+mouse_filter = 0
 
 [node name="SubViewportContainer" type="SubViewportContainer" parent="RootHBox/ArenaHost"]
 layout_mode = 1
@@ -61,23 +61,23 @@ theme_override_constants/separation = 16
 [node name="MapLabel" type="Label" parent="RootHBox/ArenaHost/TopHud/HudHBox"]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_colors/font_color = Color(0.91, 0.925, 0.95, 1)
+theme_override_colors/font_color = Color(0.173, 0.118, 0.086, 1)
 theme_override_font_sizes/font_size = 18
-text = "POZIOM 1"
+text = "POLANA 1"
 
 [node name="TargetsLabel" type="Label" parent="RootHBox/ArenaHost/TopHud/HudHBox"]
 layout_mode = 2
 size_flags_horizontal = 3
 horizontal_alignment = 1
-theme_override_colors/font_color = Color(0.72, 0.76, 0.84, 1)
+theme_override_colors/font_color = Color(0.173, 0.118, 0.086, 1)
 theme_override_font_sizes/font_size = 18
-text = "CELE: 7"
+text = "WROGOWIE: 5"
 
 [node name="HpLabel" type="Label" parent="RootHBox/ArenaHost/TopHud/HudHBox"]
 layout_mode = 2
 size_flags_horizontal = 3
 horizontal_alignment = 2
-theme_override_colors/font_color = Color(0.91, 0.925, 0.95, 1)
+theme_override_colors/font_color = Color(0.173, 0.118, 0.086, 1)
 theme_override_font_sizes/font_size = 18
 text = "100/100"
 
@@ -97,9 +97,9 @@ theme_override_constants/separation = 4
 
 [node name="BossNameLabel" type="Label" parent="RootHBox/ArenaHost/BossBarPanel/VBox"]
 layout_mode = 2
-theme_override_colors/font_color = Color(1, 0.816, 0.157, 1)
+theme_override_colors/font_color = Color(0.859, 0.267, 0.275, 1)
 theme_override_font_sizes/font_size = 16
-text = "BOSS: STRAŻNIK KATEDRY"
+text = "BOSS: DZIKI KNUR"
 horizontal_alignment = 1
 
 [node name="BossHpBar" type="ProgressBar" parent="RootHBox/ArenaHost/BossBarPanel/VBox"]
@@ -122,14 +122,14 @@ alignment = 1
 
 [node name="TitleLabel" type="Label" parent="RootHBox/ArenaHost/IntermissionOverlay/VBox"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.95, 0.79, 0.3, 1)
+theme_override_colors/font_color = Color(0.173, 0.118, 0.086, 1)
 theme_override_font_sizes/font_size = 26
-text = "POZIOM 1 UKOŃCZONY"
+text = "POLANA 1 OCZYSZCZONA"
 horizontal_alignment = 1
 
 [node name="SubLabel" type="Label" parent="RootHBox/ArenaHost/IntermissionOverlay/VBox"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.72, 0.76, 0.84, 1)
+theme_override_colors/font_color = Color(0.173, 0.118, 0.086, 1)
 theme_override_font_sizes/font_size = 14
 text = "+2 pola plecaka"
 horizontal_alignment = 1
@@ -153,7 +153,7 @@ alignment = 1
 
 [node name="KindLabel" type="Label" parent="RootHBox/ArenaHost/IntermissionOverlay/VBox/SkillsHBox/SkillCard1/VBox"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.95, 0.79, 0.3, 1)
+theme_override_colors/font_color = Color(0.922, 0.643, 0.125, 1)
 theme_override_font_sizes/font_size = 11
 text = "AKTYWNA"
 horizontal_alignment = 1
@@ -165,7 +165,7 @@ mouse_filter = 2
 
 [node name="NameLabel" type="Label" parent="RootHBox/ArenaHost/IntermissionOverlay/VBox/SkillsHBox/SkillCard1/VBox"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.94, 0.96, 0.98, 1)
+theme_override_colors/font_color = Color(0.173, 0.118, 0.086, 1)
 theme_override_font_sizes/font_size = 18
 text = "Umiejętność 1"
 horizontal_alignment = 1
@@ -174,7 +174,7 @@ autowrap_mode = 2
 [node name="DescLabel" type="Label" parent="RootHBox/ArenaHost/IntermissionOverlay/VBox/SkillsHBox/SkillCard1/VBox"]
 custom_minimum_size = Vector2(0, 36)
 layout_mode = 2
-theme_override_colors/font_color = Color(0.76, 0.8, 0.88, 1)
+theme_override_colors/font_color = Color(0.173, 0.118, 0.086, 1)
 theme_override_font_sizes/font_size = 13
 text = "Opis umiejętności"
 horizontal_alignment = 1
@@ -182,7 +182,7 @@ autowrap_mode = 2
 
 [node name="KeyBadge" type="Label" parent="RootHBox/ArenaHost/IntermissionOverlay/VBox/SkillsHBox/SkillCard1/VBox"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.62, 0.66, 0.76, 1)
+theme_override_colors/font_color = Color(0.173, 0.118, 0.086, 1)
 theme_override_font_sizes/font_size = 12
 text = "[1]"
 horizontal_alignment = 1
@@ -201,7 +201,7 @@ alignment = 1
 
 [node name="KindLabel" type="Label" parent="RootHBox/ArenaHost/IntermissionOverlay/VBox/SkillsHBox/SkillCard2/VBox"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.3, 0.64, 1, 1)
+theme_override_colors/font_color = Color(0.247, 0.588, 0.871, 1)
 theme_override_font_sizes/font_size = 11
 text = "PASYWNA"
 horizontal_alignment = 1
@@ -213,7 +213,7 @@ mouse_filter = 2
 
 [node name="NameLabel" type="Label" parent="RootHBox/ArenaHost/IntermissionOverlay/VBox/SkillsHBox/SkillCard2/VBox"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.94, 0.96, 0.98, 1)
+theme_override_colors/font_color = Color(0.173, 0.118, 0.086, 1)
 theme_override_font_sizes/font_size = 18
 text = "Umiejętność 2"
 horizontal_alignment = 1
@@ -222,7 +222,7 @@ autowrap_mode = 2
 [node name="DescLabel" type="Label" parent="RootHBox/ArenaHost/IntermissionOverlay/VBox/SkillsHBox/SkillCard2/VBox"]
 custom_minimum_size = Vector2(0, 36)
 layout_mode = 2
-theme_override_colors/font_color = Color(0.76, 0.8, 0.88, 1)
+theme_override_colors/font_color = Color(0.173, 0.118, 0.086, 1)
 theme_override_font_sizes/font_size = 13
 text = "Opis umiejętności"
 horizontal_alignment = 1
@@ -230,7 +230,7 @@ autowrap_mode = 2
 
 [node name="KeyBadge" type="Label" parent="RootHBox/ArenaHost/IntermissionOverlay/VBox/SkillsHBox/SkillCard2/VBox"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.62, 0.66, 0.76, 1)
+theme_override_colors/font_color = Color(0.173, 0.118, 0.086, 1)
 theme_override_font_sizes/font_size = 12
 text = "[2]"
 horizontal_alignment = 1
@@ -249,9 +249,9 @@ alignment = 1
 
 [node name="KindLabel" type="Label" parent="RootHBox/ArenaHost/IntermissionOverlay/VBox/SkillsHBox/SkillCard3/VBox"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.3, 0.64, 1, 1)
+theme_override_colors/font_color = Color(0.239, 0.659, 0.357, 1)
 theme_override_font_sizes/font_size = 11
-text = "PASYWNA"
+text = "ULEPSZENIE"
 horizontal_alignment = 1
 
 [node name="GlyphCenter" type="CenterContainer" parent="RootHBox/ArenaHost/IntermissionOverlay/VBox/SkillsHBox/SkillCard3/VBox"]
@@ -261,7 +261,7 @@ mouse_filter = 2
 
 [node name="NameLabel" type="Label" parent="RootHBox/ArenaHost/IntermissionOverlay/VBox/SkillsHBox/SkillCard3/VBox"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.94, 0.96, 0.98, 1)
+theme_override_colors/font_color = Color(0.173, 0.118, 0.086, 1)
 theme_override_font_sizes/font_size = 18
 text = "Umiejętność 3"
 horizontal_alignment = 1
@@ -270,7 +270,7 @@ autowrap_mode = 2
 [node name="DescLabel" type="Label" parent="RootHBox/ArenaHost/IntermissionOverlay/VBox/SkillsHBox/SkillCard3/VBox"]
 custom_minimum_size = Vector2(0, 36)
 layout_mode = 2
-theme_override_colors/font_color = Color(0.76, 0.8, 0.88, 1)
+theme_override_colors/font_color = Color(0.173, 0.118, 0.086, 1)
 theme_override_font_sizes/font_size = 13
 text = "Opis umiejętności"
 horizontal_alignment = 1
@@ -278,40 +278,60 @@ autowrap_mode = 2
 
 [node name="KeyBadge" type="Label" parent="RootHBox/ArenaHost/IntermissionOverlay/VBox/SkillsHBox/SkillCard3/VBox"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.62, 0.66, 0.76, 1)
+theme_override_colors/font_color = Color(0.173, 0.118, 0.086, 1)
 theme_override_font_sizes/font_size = 12
 text = "[3]"
 horizontal_alignment = 1
 
-[node name="GameOverOverlay" type="PanelContainer" parent="RootHBox/ArenaHost"]
+[node name="GameOverOverlay" type="ColorRect" parent="RootHBox/ArenaHost"]
 visible = false
-layout_mode = 0
-offset_left = 230.0
-offset_top = 220.0
-offset_right = 630.0
-offset_bottom = 440.0
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 0
+color = Color(0.14, 0.1, 0.07, 0.55)
 
-[node name="VBox" type="VBoxContainer" parent="RootHBox/ArenaHost/GameOverOverlay"]
+[node name="Center" type="CenterContainer" parent="RootHBox/ArenaHost/GameOverOverlay"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="GameOverCard" type="PanelContainer" parent="RootHBox/ArenaHost/GameOverOverlay/Center"]
+custom_minimum_size = Vector2(400, 220)
+layout_mode = 2
+
+[node name="VBox" type="VBoxContainer" parent="RootHBox/ArenaHost/GameOverOverlay/Center/GameOverCard"]
 layout_mode = 2
 theme_override_constants/separation = 14
 alignment = 1
 
-[node name="TitleLabel" type="Label" parent="RootHBox/ArenaHost/GameOverOverlay/VBox"]
+[node name="TitleLabel" type="Label" parent="RootHBox/ArenaHost/GameOverOverlay/Center/GameOverCard/VBox"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.902, 0.118, 0.235, 1)
+theme_override_colors/font_color = Color(0.859, 0.267, 0.275, 1)
 theme_override_font_sizes/font_size = 40
-text = "POLEGŁEŚ!"
+text = "KURA POLEGŁA!"
 horizontal_alignment = 1
 
-[node name="StatsLabel" type="Label" parent="RootHBox/ArenaHost/GameOverOverlay/VBox"]
+[node name="StatsLabel" type="Label" parent="RootHBox/ArenaHost/GameOverOverlay/Center/GameOverCard/VBox"]
 layout_mode = 2
+theme_override_colors/font_color = Color(0.173, 0.118, 0.086, 1)
 theme_override_font_sizes/font_size = 22
-text = "Poziom: 1   •   Wynik: 0"
+text = "Polana: 1   •   Wynik: 0"
 horizontal_alignment = 1
 
-[node name="RestartButton" type="Button" parent="RootHBox/ArenaHost/GameOverOverlay/VBox"]
+[node name="RestartButton" type="Button" parent="RootHBox/ArenaHost/GameOverOverlay/Center/GameOverCard/VBox"]
 layout_mode = 2
 focus_mode = 0
+theme_override_colors/font_color = Color(0.173, 0.118, 0.086, 1)
+theme_override_colors/font_hover_color = Color(0.173, 0.118, 0.086, 1)
+theme_override_colors/font_pressed_color = Color(0.173, 0.118, 0.086, 1)
 text = "ZAGRAJ PONOWNIE"
 
 [node name="InventoryPanel" type="PanelContainer" parent="RootHBox"]
@@ -333,6 +353,9 @@ custom_minimum_size = Vector2(46, 38)
 layout_mode = 2
 tooltip_text = "Agresywny (+20% Atak)"
 focus_mode = 0
+theme_override_colors/font_color = Color(0.173, 0.118, 0.086, 1)
+theme_override_colors/font_hover_color = Color(0.173, 0.118, 0.086, 1)
+theme_override_colors/font_pressed_color = Color(0.173, 0.118, 0.086, 1)
 theme_override_font_sizes/font_size = 16
 text = "⚔"
 
@@ -341,6 +364,9 @@ custom_minimum_size = Vector2(46, 38)
 layout_mode = 2
 tooltip_text = "Zbalansowany"
 focus_mode = 0
+theme_override_colors/font_color = Color(0.173, 0.118, 0.086, 1)
+theme_override_colors/font_hover_color = Color(0.173, 0.118, 0.086, 1)
+theme_override_colors/font_pressed_color = Color(0.173, 0.118, 0.086, 1)
 theme_override_font_sizes/font_size = 16
 text = "⚖"
 
@@ -349,6 +375,9 @@ custom_minimum_size = Vector2(46, 38)
 layout_mode = 2
 tooltip_text = "Defensywny (-35% obr.)"
 focus_mode = 0
+theme_override_colors/font_color = Color(0.173, 0.118, 0.086, 1)
+theme_override_colors/font_hover_color = Color(0.173, 0.118, 0.086, 1)
+theme_override_colors/font_pressed_color = Color(0.173, 0.118, 0.086, 1)
 theme_override_font_sizes/font_size = 16
 text = "🛡"
 
@@ -361,6 +390,9 @@ mouse_filter = 2
 custom_minimum_size = Vector2(56, 38)
 layout_mode = 2
 focus_mode = 0
+theme_override_colors/font_color = Color(0.173, 0.118, 0.086, 1)
+theme_override_colors/font_hover_color = Color(0.173, 0.118, 0.086, 1)
+theme_override_colors/font_pressed_color = Color(0.173, 0.118, 0.086, 1)
 theme_override_font_sizes/font_size = 16
 text = "1×"
 
@@ -368,6 +400,9 @@ text = "1×"
 custom_minimum_size = Vector2(56, 38)
 layout_mode = 2
 focus_mode = 0
+theme_override_colors/font_color = Color(0.173, 0.118, 0.086, 1)
+theme_override_colors/font_hover_color = Color(0.173, 0.118, 0.086, 1)
+theme_override_colors/font_pressed_color = Color(0.173, 0.118, 0.086, 1)
 theme_override_font_sizes/font_size = 16
 text = "2×"
 
@@ -375,6 +410,9 @@ text = "2×"
 custom_minimum_size = Vector2(56, 38)
 layout_mode = 2
 focus_mode = 0
+theme_override_colors/font_color = Color(0.173, 0.118, 0.086, 1)
+theme_override_colors/font_hover_color = Color(0.173, 0.118, 0.086, 1)
+theme_override_colors/font_pressed_color = Color(0.173, 0.118, 0.086, 1)
 theme_override_font_sizes/font_size = 16
 text = "⏸"
 
@@ -387,7 +425,7 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 0
-color = Color(0.03, 0.04, 0.06, 0.72)
+color = Color(0.14, 0.1, 0.07, 0.55)
 
 [node name="Center" type="CenterContainer" parent="PauseOverlay"]
 layout_mode = 1
@@ -409,7 +447,7 @@ alignment = 1
 
 [node name="TitleLabel" type="Label" parent="PauseOverlay/Center/PauseCard/VBox"]
 layout_mode = 2
-theme_override_colors/font_color = Color(1, 0.816, 0.157, 1)
+theme_override_colors/font_color = Color(0.173, 0.118, 0.086, 1)
 theme_override_font_sizes/font_size = 32
 text = "PAUZA"
 horizontal_alignment = 1
@@ -422,9 +460,15 @@ alignment = 1
 [node name="ResumeButton" type="Button" parent="PauseOverlay/Center/PauseCard/VBox/ButtonsHBox"]
 layout_mode = 2
 focus_mode = 0
+theme_override_colors/font_color = Color(0.173, 0.118, 0.086, 1)
+theme_override_colors/font_hover_color = Color(0.173, 0.118, 0.086, 1)
+theme_override_colors/font_pressed_color = Color(0.173, 0.118, 0.086, 1)
 text = "WZNÓW [ESC]"
 
 [node name="NewRunButton" type="Button" parent="PauseOverlay/Center/PauseCard/VBox/ButtonsHBox"]
 layout_mode = 2
 focus_mode = 0
+theme_override_colors/font_color = Color(0.173, 0.118, 0.086, 1)
+theme_override_colors/font_hover_color = Color(0.173, 0.118, 0.086, 1)
+theme_override_colors/font_pressed_color = Color(0.173, 0.118, 0.086, 1)
 text = "NOWA GRA"

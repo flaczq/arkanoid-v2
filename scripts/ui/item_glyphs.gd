@@ -1,21 +1,22 @@
 class_name ItemGlyphs
 extends RefCounted
 
-const OUTLINE_COLOR: Color = Color(0.08, 0.07, 0.06, 1.0) # Soft warm charcoal-ink
+const OUTLINE_COLOR: Color = Color(0.173, 0.118, 0.086, 1.0)
+const PAPER_WHITE: Color = Color(1.0, 0.99, 0.96, 0.92)
 const DROP_SHADOW_OFFSET: Vector2 = Vector2(1.5, 2.0)
 
 
 static func get_rarity_color(r: ItemData.Rarity) -> Color:
 	match r:
 		ItemData.Rarity.NORMAL:
-			return Color(0.76, 0.74, 0.70, 1.0)
+			return Color(0.50, 0.44, 0.37, 1.0)
 		ItemData.Rarity.MAGIC:
-			return Color(0.36, 0.68, 0.98, 1.0)
+			return Color(0.18, 0.49, 0.84, 1.0)
 		ItemData.Rarity.RARE:
-			return Color(0.92, 0.75, 0.34, 1.0)
+			return Color(0.84, 0.54, 0.07, 1.0)
 		ItemData.Rarity.UNIQUE:
-			return Color(0.92, 0.52, 0.26, 1.0)
-	return Color(0.76, 0.74, 0.70, 1.0)
+			return Color(0.82, 0.27, 0.16, 1.0)
+	return Color(0.50, 0.44, 0.37, 1.0)
 
 
 static func _xform_pts(pts: PackedVector2Array, center: Vector2, rot_rad: float) -> PackedVector2Array:
@@ -44,8 +45,8 @@ static func _shift_pts(pts: PackedVector2Array, delta: Vector2) -> PackedVector2
 
 
 static func _pigment_edge(fill: Color, a: float) -> Color:
-	var edge := fill.darkened(0.52)
-	edge.a = a * 0.90
+	var edge := OUTLINE_COLOR.lerp(fill.darkened(0.55), 0.25)
+	edge.a = a * 0.94
 	return edge
 
 
@@ -58,7 +59,7 @@ static func _draw_poly_outlined(
 	draw_shadow: bool = true
 ) -> void:
 	if draw_shadow and fill.a > 0.28:
-		var sh_col := Color(0.03, 0.03, 0.04, fill.a * 0.34)
+		var sh_col := Color(0.173, 0.118, 0.086, fill.a * 0.22)
 		canvas.draw_colored_polygon(_shift_pts(pts, DROP_SHADOW_OFFSET), sh_col)
 	canvas.draw_colored_polygon(pts, fill)
 	var closed := PackedVector2Array(pts)
@@ -72,9 +73,31 @@ static func _draw_poly_tabletop(
 	pts: PackedVector2Array,
 	fill: Color,
 	outline_w: float,
-	alpha: float
+	alpha: float,
+	hatch: bool = true
 ) -> void:
-	_draw_poly_outlined(canvas, pts, fill, outline_w, _pigment_edge(fill, alpha), true)
+	var col_edge := Color(OUTLINE_COLOR.r, OUTLINE_COLOR.g, OUTLINE_COLOR.b, alpha * 0.94)
+	_draw_poly_outlined(canvas, pts, fill, outline_w, col_edge, true)
+	if hatch and pts.size() >= 3 and alpha > 0.35:
+		var c := Vector2.ZERO
+		for p: Vector2 in pts:
+			c += p
+		c /= float(pts.size())
+		var min_p := pts[0]
+		var max_p := pts[0]
+		for p: Vector2 in pts:
+			min_p.x = minf(min_p.x, p.x)
+			min_p.y = minf(min_p.y, p.y)
+			max_p.x = maxf(max_p.x, p.x)
+			max_p.y = maxf(max_p.y, p.y)
+		var span: float = minf(max_p.x - min_p.x, max_p.y - min_p.y) * 0.26
+		if span >= 2.0:
+			var hatch_col := Color(fill.darkened(0.48).r, fill.darkened(0.48).g, fill.darkened(0.48).b, alpha * 0.42)
+			for i in [-1, 0, 1]:
+				var off := Vector2(float(i) * span * 0.65, float(i) * span * 0.35)
+				var p0 := c + off + Vector2(-span * 0.45, span * 0.45)
+				var p1 := c + off + Vector2(span * 0.45, -span * 0.45)
+				canvas.draw_line(p0, p1, hatch_col, 0.95)
 
 
 static func _col_a(c: Color, alpha: float) -> Color:
@@ -89,240 +112,306 @@ static func draw_item_glyph(
 	color := Color(0.92, 0.94, 0.97, 1.0),
 	rotation_steps: int = 0
 ) -> void:
-	# Generous ~82% scale of size_px
+	# Generous ~82% scale of size_px — warm pencil & colored-pencil sketchbook illustration
 	var s: float = size_px * 0.45
 	var a: float = clampf(color.a, 0.0, 1.0)
-	var edge_w: float = clampf(size_px * 0.024, 1.0, 1.2)
+	var edge_w: float = clampf(size_px * 0.038, 1.6, 2.1)
 	var odd_rot: bool = (posmod(rotation_steps, 2) == 1)
+	var paper_hi: Color = _col_a(Color(0.95, 0.91, 0.83, 0.76), a)
 
 	match slot_type:
 		ItemData.SlotType.WEAPON:
+			# Curved golden-steel Rooster Spur / Claw (Ostroga)
 			var rot_rad: float = -PI * 0.5 if odd_rot else 0.0
-			var steel_hi: Color = _col_a(Color(0.84, 0.87, 0.91, 1.0), a)
-			var steel_lo: Color = _col_a(Color(0.52, 0.58, 0.66, 1.0), a)
-			var brass_hi: Color = _col_a(Color(0.88, 0.71, 0.32, 1.0), a)
-			var brass_lo: Color = _col_a(Color(0.64, 0.46, 0.18, 1.0), a)
-			var grip_col: Color = _col_a(Color(0.54, 0.30, 0.20, 1.0), a)
-			var glint_col: Color = _col_a(Color(0.98, 0.96, 0.90, 0.78), a)
+			var spur_hi: Color = _col_a(Color(0.878, 0.722, 0.349, 1.0), a)
+			var spur_lo: Color = _col_a(Color(0.651, 0.459, 0.141, 1.0), a)
+			var steel_tip: Color = _col_a(Color(0.765, 0.808, 0.824, 1.0), a)
+			var cuff_col: Color = _col_a(Color(0.498, 0.278, 0.157, 1.0), a)
+			var brass_col: Color = _col_a(Color(0.878, 0.659, 0.227, 1.0), a)
 
-			var blade_l := _xform_pts(PackedVector2Array([
-				Vector2(0.0, -s * 0.94),
-				Vector2(-s * 0.21, -s * 0.54),
-				Vector2(-s * 0.16, s * 0.26),
-				Vector2(0.0, s * 0.26),
+			var spur_outer := _xform_pts(PackedVector2Array([
+				Vector2(-s * 0.42, s * 0.60),
+				Vector2(-s * 0.62, s * 0.12),
+				Vector2(-s * 0.46, -s * 0.46),
+				Vector2(s * 0.06, -s * 0.86),
+				Vector2(s * 0.76, -s * 0.90),
+				Vector2(s * 0.24, -s * 0.54),
+				Vector2(-s * 0.08, -s * 0.16),
+				Vector2(-s * 0.14, s * 0.48),
 			]), center, rot_rad)
-			var blade_r := _xform_pts(PackedVector2Array([
-				Vector2(0.0, -s * 0.94),
-				Vector2(s * 0.21, -s * 0.54),
-				Vector2(s * 0.16, s * 0.26),
-				Vector2(0.0, s * 0.26),
+			var spur_inner := _xform_pts(PackedVector2Array([
+				Vector2(s * 0.76, -s * 0.90),
+				Vector2(s * 0.24, -s * 0.54),
+				Vector2(-s * 0.08, -s * 0.16),
+				Vector2(-s * 0.14, s * 0.48),
+				Vector2(s * 0.02, s * 0.44),
+				Vector2(s * 0.14, -s * 0.08),
+				Vector2(s * 0.42, -s * 0.46),
 			]), center, rot_rad)
-			_draw_poly_tabletop(canvas, blade_l, steel_hi, edge_w, a)
-			_draw_poly_tabletop(canvas, blade_r, steel_lo, edge_w, a)
+			_draw_poly_tabletop(canvas, spur_outer, spur_hi, edge_w, a)
+			_draw_poly_tabletop(canvas, spur_inner, spur_lo, edge_w, a)
+
+			var tip_blade := _xform_pts(PackedVector2Array([
+				Vector2(s * 0.28, -s * 0.72),
+				Vector2(s * 0.76, -s * 0.90),
+				Vector2(s * 0.42, -s * 0.52),
+			]), center, rot_rad)
+			_draw_poly_tabletop(canvas, tip_blade, steel_tip, edge_w, a, false)
+
+			var dewclaw := _xform_pts(PackedVector2Array([
+				Vector2(-s * 0.48, s * 0.34),
+				Vector2(-s * 0.80, s * 0.14),
+				Vector2(-s * 0.54, s * 0.54),
+			]), center, rot_rad)
+			_draw_poly_tabletop(canvas, dewclaw, spur_lo, edge_w, a, false)
+
+			var cuff := _xform_pts(PackedVector2Array([
+				Vector2(-s * 0.56, s * 0.48),
+				Vector2(s * 0.14, s * 0.48),
+				Vector2(s * 0.20, s * 0.84),
+				Vector2(-s * 0.60, s * 0.84),
+			]), center, rot_rad)
+			_draw_poly_tabletop(canvas, cuff, cuff_col, edge_w, a)
+			var rivet_p := _xform_pt(Vector2(-s * 0.20, s * 0.66), center, rot_rad)
+			canvas.draw_circle(rivet_p, maxf(1.8, s * 0.09), brass_col)
 			canvas.draw_line(
-				_xform_pt(Vector2(-s * 0.08, -s * 0.62), center, rot_rad),
-				_xform_pt(Vector2(-s * 0.07, s * 0.12), center, rot_rad),
-				glint_col,
-				1.1
+				_xform_pt(Vector2(-s * 0.40, -s * 0.20), center, rot_rad),
+				_xform_pt(Vector2(-s * 0.04, -s * 0.64), center, rot_rad),
+				paper_hi,
+				1.2
 			)
 
-			var guard := _xform_pts(PackedVector2Array([
-				Vector2(-s * 0.50, s * 0.20),
-				Vector2(s * 0.50, s * 0.20),
-				Vector2(s * 0.42, s * 0.38),
-				Vector2(-s * 0.42, s * 0.38),
-			]), center, rot_rad)
-			_draw_poly_tabletop(canvas, guard, brass_hi, edge_w, a)
-
-			var grip := _xform_pts(PackedVector2Array([
-				Vector2(-s * 0.11, s * 0.38),
-				Vector2(s * 0.11, s * 0.38),
-				Vector2(s * 0.09, s * 0.72),
-				Vector2(-s * 0.09, s * 0.72),
-			]), center, rot_rad)
-			_draw_poly_tabletop(canvas, grip, grip_col, edge_w, a)
-
-			var pommel := _xform_pts(PackedVector2Array([
-				Vector2(0.0, s * 0.68),
-				Vector2(s * 0.19, s * 0.82),
-				Vector2(0.0, s * 0.95),
-				Vector2(-s * 0.19, s * 0.82),
-			]), center, rot_rad)
-			_draw_poly_tabletop(canvas, pommel, brass_lo, edge_w, a)
-
 		ItemData.SlotType.HELM:
-			var steel_hi: Color = _col_a(Color(0.82, 0.85, 0.89, 1.0), a)
-			var steel_lo: Color = _col_a(Color(0.49, 0.55, 0.63, 1.0), a)
-			var brass: Color = _col_a(Color(0.88, 0.71, 0.32, 1.0), a)
-			var visor_dark: Color = _col_a(Color(0.11, 0.12, 0.15, 1.0), a)
-			var eye_glow: Color = _col_a(Color(0.92, 0.76, 0.36, 0.85), a)
+			# Cracked ivory Eggshell Helmet (Skorupka) with jagged rim
+			var shell_hi: Color = _col_a(Color(0.929, 0.898, 0.816, 1.0), a)
+			var shell_lo: Color = _col_a(Color(0.765, 0.722, 0.620, 1.0), a)
+			var rim_shadow: Color = _col_a(Color(0.114, 0.149, 0.129, 1.0), a)
+			var crack_col: Color = _col_a(OUTLINE_COLOR, a * 0.92)
+			var spot_col: Color = _col_a(Color(0.678, 0.569, 0.392, 0.72), a)
+
+			var interior := PackedVector2Array([
+				center + Vector2(-s * 0.66, s * 0.16),
+				center + Vector2(s * 0.66, s * 0.16),
+				center + Vector2(s * 0.56, s * 0.62),
+				center + Vector2(-s * 0.56, s * 0.62),
+			])
+			_draw_poly_tabletop(canvas, interior, rim_shadow, edge_w, a, false)
 
 			var dome_l := PackedVector2Array([
 				center + Vector2(0.0, -s * 0.86),
-				center + Vector2(-s * 0.56, -s * 0.56),
-				center + Vector2(-s * 0.72, s * 0.08),
-				center + Vector2(-s * 0.52, s * 0.78),
-				center + Vector2(0.0, s * 0.88),
+				center + Vector2(-s * 0.48, -s * 0.64),
+				center + Vector2(-s * 0.72, -s * 0.10),
+				center + Vector2(-s * 0.68, s * 0.36),
+				center + Vector2(-s * 0.44, s * 0.14),
+				center + Vector2(-s * 0.22, s * 0.42),
+				center + Vector2(0.0, s * 0.16),
 			])
 			var dome_r := PackedVector2Array([
 				center + Vector2(0.0, -s * 0.86),
-				center + Vector2(s * 0.56, -s * 0.56),
-				center + Vector2(s * 0.72, s * 0.08),
-				center + Vector2(s * 0.52, s * 0.78),
-				center + Vector2(0.0, s * 0.88),
+				center + Vector2(s * 0.48, -s * 0.64),
+				center + Vector2(s * 0.72, -s * 0.10),
+				center + Vector2(s * 0.68, s * 0.36),
+				center + Vector2(s * 0.44, s * 0.14),
+				center + Vector2(s * 0.22, s * 0.42),
+				center + Vector2(0.0, s * 0.16),
 			])
-			_draw_poly_tabletop(canvas, dome_l, steel_hi, edge_w, a)
-			_draw_poly_tabletop(canvas, dome_r, steel_lo, edge_w, a)
+			_draw_poly_tabletop(canvas, dome_l, shell_hi, edge_w, a)
+			_draw_poly_tabletop(canvas, dome_r, shell_lo, edge_w, a)
 
-			var brow := PackedVector2Array([
-				center + Vector2(-s * 0.66, -s * 0.18),
-				center + Vector2(0.0, -s * 0.26),
-				center + Vector2(s * 0.66, -s * 0.18),
-				center + Vector2(s * 0.62, -s * 0.02),
-				center + Vector2(0.0, -s * 0.08),
-				center + Vector2(-s * 0.62, -s * 0.02),
+			# Jagged battle crack
+			var crack_pts := PackedVector2Array([
+				center + Vector2(-s * 0.18, -s * 0.56),
+				center + Vector2(-s * 0.04, -s * 0.32),
+				center + Vector2(-s * 0.22, -s * 0.14),
+				center + Vector2(-s * 0.08, s * 0.06),
 			])
-			_draw_poly_tabletop(canvas, brow, brass, edge_w, a)
-
-			var visor := PackedVector2Array([
-				center + Vector2(-s * 0.52, s * 0.02),
-				center + Vector2(s * 0.52, s * 0.02),
-				center + Vector2(s * 0.42, s * 0.34),
-				center + Vector2(0.0, s * 0.42),
-				center + Vector2(-s * 0.42, s * 0.34),
-			])
-			_draw_poly_tabletop(canvas, visor, visor_dark, edge_w, a)
-			canvas.draw_line(center + Vector2(-s * 0.34, s * 0.16), center + Vector2(-s * 0.10, s * 0.18), eye_glow, maxf(1.5, s * 0.09))
-			canvas.draw_line(center + Vector2(s * 0.10, s * 0.18), center + Vector2(s * 0.34, s * 0.16), eye_glow, maxf(1.5, s * 0.09))
-			canvas.draw_arc(center + Vector2(-s * 0.16, -s * 0.44), s * 0.24, PI * 1.05, PI * 1.55, 8, _col_a(Color(0.98, 0.96, 0.90, 0.72), a), 1.2)
+			canvas.draw_polyline(crack_pts, crack_col, maxf(1.4, edge_w * 1.05), true)
+			canvas.draw_circle(center + Vector2(s * 0.30, -s * 0.36), maxf(1.6, s * 0.09), spot_col)
+			canvas.draw_circle(center + Vector2(s * 0.42, -s * 0.14), maxf(1.2, s * 0.06), spot_col)
+			canvas.draw_arc(center + Vector2(-s * 0.16, -s * 0.36), s * 0.28, PI * 1.08, PI * 1.52, 8, paper_hi, 1.4)
 
 		ItemData.SlotType.ARMOR:
-			var plate_hi: Color = _col_a(Color(0.80, 0.84, 0.88, 1.0), a)
-			var plate_lo: Color = _col_a(Color(0.48, 0.54, 0.62, 1.0), a)
-			var brass: Color = _col_a(Color(0.88, 0.71, 0.32, 1.0), a)
+			# Layered Fluffy Feather Vest / Cuirass (Gęste Pióra)
+			var plume_hi: Color = _col_a(Color(0.847, 0.788, 0.675, 1.0), a)
+			var plume_mid: Color = _col_a(Color(0.671, 0.549, 0.408, 1.0), a)
+			var plume_lo: Color = _col_a(Color(0.478, 0.357, 0.247, 1.0), a)
+			var belt_gold: Color = _col_a(Color(0.878, 0.659, 0.227, 1.0), a)
 
-			var cuirass_l := PackedVector2Array([
-				center + Vector2(-s * 0.86, -s * 0.42),
-				center + Vector2(-s * 0.46, -s * 0.78),
-				center + Vector2(-s * 0.18, -s * 0.48),
-				center + Vector2(0.0, -s * 0.48),
+			var vest_l := PackedVector2Array([
+				center + Vector2(-s * 0.84, -s * 0.34),
+				center + Vector2(-s * 0.48, -s * 0.78),
+				center + Vector2(-s * 0.18, -s * 0.52),
+				center + Vector2(0.0, -s * 0.52),
 				center + Vector2(0.0, s * 0.84),
-				center + Vector2(-s * 0.50, s * 0.68),
-				center + Vector2(-s * 0.46, -s * 0.10),
-				center + Vector2(-s * 0.74, 0.0),
+				center + Vector2(-s * 0.46, s * 0.70),
+				center + Vector2(-s * 0.52, s * 0.04),
+				center + Vector2(-s * 0.78, s * 0.06),
 			])
-			var cuirass_r := PackedVector2Array([
-				center + Vector2(0.0, -s * 0.48),
-				center + Vector2(s * 0.18, -s * 0.48),
-				center + Vector2(s * 0.46, -s * 0.78),
-				center + Vector2(s * 0.86, -s * 0.42),
-				center + Vector2(s * 0.74, 0.0),
-				center + Vector2(s * 0.46, -s * 0.10),
-				center + Vector2(s * 0.50, s * 0.68),
+			var vest_r := PackedVector2Array([
+				center + Vector2(0.0, -s * 0.52),
+				center + Vector2(s * 0.18, -s * 0.52),
+				center + Vector2(s * 0.48, -s * 0.78),
+				center + Vector2(s * 0.84, -s * 0.34),
+				center + Vector2(s * 0.78, s * 0.06),
+				center + Vector2(s * 0.52, s * 0.04),
+				center + Vector2(s * 0.46, s * 0.70),
 				center + Vector2(0.0, s * 0.84),
 			])
-			_draw_poly_tabletop(canvas, cuirass_l, plate_hi, edge_w, a)
-			_draw_poly_tabletop(canvas, cuirass_r, plate_lo, edge_w, a)
+			_draw_poly_tabletop(canvas, vest_l, plume_hi, edge_w, a)
+			_draw_poly_tabletop(canvas, vest_r, plume_mid, edge_w, a)
 
-			var belt := PackedVector2Array([
-				center + Vector2(-s * 0.48, s * 0.20),
-				center + Vector2(s * 0.48, s * 0.20),
-				center + Vector2(s * 0.46, s * 0.40),
-				center + Vector2(-s * 0.46, s * 0.40),
+			# Fluffy layered feather collar & tiers
+			var collar := PackedVector2Array([
+				center + Vector2(-s * 0.54, -s * 0.42),
+				center + Vector2(-s * 0.26, -s * 0.22),
+				center + Vector2(0.0, -s * 0.34),
+				center + Vector2(s * 0.26, -s * 0.22),
+				center + Vector2(s * 0.54, -s * 0.42),
+				center + Vector2(s * 0.36, -s * 0.04),
+				center + Vector2(0.0, s * 0.08),
+				center + Vector2(-s * 0.36, -s * 0.04),
 			])
-			_draw_poly_tabletop(canvas, belt, brass, edge_w, a)
-			var crest := PackedVector2Array([
-				center + Vector2(0.0, -s * 0.30),
-				center + Vector2(s * 0.18, -s * 0.10),
-				center + Vector2(0.0, s * 0.10),
-				center + Vector2(-s * 0.18, -s * 0.10),
+			_draw_poly_tabletop(canvas, collar, plume_lo, edge_w, a, false)
+
+			var tier_pts := PackedVector2Array([
+				center + Vector2(-s * 0.48, s * 0.36),
+				center + Vector2(-s * 0.24, s * 0.52),
+				center + Vector2(0.0, s * 0.38),
+				center + Vector2(s * 0.24, s * 0.52),
+				center + Vector2(s * 0.48, s * 0.36),
 			])
-			_draw_poly_tabletop(canvas, crest, brass, edge_w, a)
+			canvas.draw_polyline(tier_pts, _col_a(OUTLINE_COLOR, a * 0.85), edge_w, true)
+
+			var clasp := PackedVector2Array([
+				center + Vector2(0.0, -s * 0.14),
+				center + Vector2(s * 0.18, s * 0.04),
+				center + Vector2(0.0, s * 0.22),
+				center + Vector2(-s * 0.18, s * 0.04),
+			])
+			_draw_poly_tabletop(canvas, clasp, belt_gold, edge_w, a, false)
 
 		ItemData.SlotType.OFFHAND:
-			# Heater Shield (1x2 base)
+			# Sculpted Feathered Wing Shield (Skrzydło)
 			var rot_rad: float = -PI * 0.5 if odd_rot else 0.0
-			var rim_brass: Color = _col_a(Color(0.86, 0.70, 0.34, 1.0), a)
-			var field_hi: Color = _col_a(Color(0.68, 0.24, 0.24, 1.0), a)
-			var field_lo: Color = _col_a(Color(0.46, 0.16, 0.18, 1.0), a)
-			var boss_steel: Color = _col_a(Color(0.84, 0.86, 0.90, 1.0), a)
+			var wing_hi: Color = _col_a(Color(0.894, 0.855, 0.761, 1.0), a)
+			var wing_lo: Color = _col_a(Color(0.678, 0.631, 0.533, 1.0), a)
+			var trim_gold: Color = _col_a(Color(0.878, 0.659, 0.227, 1.0), a)
+			var covert_col: Color = _col_a(Color(0.514, 0.388, 0.251, 1.0), a)
 
-			var shield_rim := _xform_pts(PackedVector2Array([
-				Vector2(-s * 0.66, -s * 0.80),
-				Vector2(0.0, -s * 0.90),
-				Vector2(s * 0.66, -s * 0.80),
-				Vector2(s * 0.64, s * 0.06),
-				Vector2(s * 0.38, s * 0.56),
-				Vector2(0.0, s * 0.92),
-				Vector2(-s * 0.38, s * 0.56),
-				Vector2(-s * 0.64, s * 0.06),
+			var wing_body := _xform_pts(PackedVector2Array([
+				Vector2(-s * 0.54, -s * 0.82),
+				Vector2(s * 0.20, -s * 0.88),
+				Vector2(s * 0.68, -s * 0.46),
+				Vector2(s * 0.56, s * 0.02),
+				Vector2(s * 0.26, s * 0.34),
+				Vector2(s * 0.02, s * 0.62),
+				Vector2(-s * 0.22, s * 0.86),
+				Vector2(-s * 0.58, s * 0.46),
+				Vector2(-s * 0.64, -s * 0.18),
 			]), center, rot_rad)
-			_draw_poly_tabletop(canvas, shield_rim, rim_brass, edge_w, a)
+			_draw_poly_tabletop(canvas, wing_body, wing_hi, edge_w, a)
 
-			var half_l := _xform_pts(PackedVector2Array([
-				Vector2(-s * 0.52, -s * 0.68),
-				Vector2(0.0, -s * 0.76),
-				Vector2(0.0, s * 0.74),
-				Vector2(-s * 0.30, s * 0.44),
-				Vector2(-s * 0.50, s * 0.02),
+			var wing_shade := _xform_pts(PackedVector2Array([
+				Vector2(-s * 0.22, s * 0.86),
+				Vector2(s * 0.02, s * 0.62),
+				Vector2(s * 0.26, s * 0.34),
+				Vector2(s * 0.56, s * 0.02),
+				Vector2(s * 0.08, s * 0.06),
+				Vector2(-s * 0.36, s * 0.36),
 			]), center, rot_rad)
-			var half_r := _xform_pts(PackedVector2Array([
-				Vector2(0.0, -s * 0.76),
-				Vector2(s * 0.52, -s * 0.68),
-				Vector2(s * 0.50, s * 0.02),
-				Vector2(s * 0.30, s * 0.44),
-				Vector2(0.0, s * 0.74),
+			_draw_poly_tabletop(canvas, wing_shade, wing_lo, edge_w, a)
+
+			var shoulder := _xform_pts(PackedVector2Array([
+				Vector2(-s * 0.58, -s * 0.80),
+				Vector2(s * 0.20, -s * 0.88),
+				Vector2(s * 0.68, -s * 0.46),
+				Vector2(s * 0.28, -s * 0.32),
+				Vector2(-s * 0.42, -s * 0.40),
 			]), center, rot_rad)
-			_draw_poly_tabletop(canvas, half_l, field_hi, edge_w, a)
-			_draw_poly_tabletop(canvas, half_r, field_lo, edge_w, a)
+			_draw_poly_tabletop(canvas, shoulder, covert_col, edge_w, a)
 
 			var boss := _xform_pts(PackedVector2Array([
-				Vector2(0.0, -s * 0.24),
-				Vector2(s * 0.22, -s * 0.02),
-				Vector2(0.0, s * 0.20),
-				Vector2(-s * 0.22, -s * 0.02),
+				Vector2(-s * 0.12, -s * 0.72),
+				Vector2(s * 0.14, -s * 0.56),
+				Vector2(-s * 0.08, -s * 0.40),
+				Vector2(-s * 0.32, -s * 0.56),
 			]), center, rot_rad)
-			_draw_poly_tabletop(canvas, boss, boss_steel, edge_w, a)
+			_draw_poly_tabletop(canvas, boss, trim_gold, edge_w, a, false)
+
+			# Feather barb lines
+			var barb_col := _col_a(OUTLINE_COLOR, a * 0.65)
+			for i in 3:
+				var fy: float = (-0.18 + float(i) * 0.24) * s
+				canvas.draw_line(
+					_xform_pt(Vector2(-s * 0.44, fy), center, rot_rad),
+					_xform_pt(Vector2(s * 0.36 - float(i) * s * 0.14, fy + s * 0.10), center, rot_rad),
+					barb_col,
+					1.1
+				)
 
 		ItemData.SlotType.BOOTS:
+			# Golden-orange Chicken Feet (Kurze Łapki)
 			var rot_rad: float = PI * 0.5 if odd_rot else 0.0
-			var leather_hi: Color = _col_a(Color(0.76, 0.48, 0.27, 1.0), a)
-			var leather_lo: Color = _col_a(Color(0.48, 0.28, 0.14, 1.0), a)
-			var gold_wing: Color = _col_a(Color(0.92, 0.76, 0.34, 1.0), a)
+			var foot_hi: Color = _col_a(Color(0.910, 0.569, 0.173, 1.0), a)
+			var foot_lo: Color = _col_a(Color(0.714, 0.388, 0.094, 1.0), a)
+			var claw_col: Color = _col_a(Color(0.910, 0.886, 0.824, 1.0), a)
 
-			var upper := _xform_pts(PackedVector2Array([
-				Vector2(-s * 0.58, -s * 0.66),
-				Vector2(-s * 0.02, -s * 0.66),
-				Vector2(-s * 0.02, s * 0.14),
-				Vector2(s * 0.78, s * 0.28),
-				Vector2(s * 0.78, s * 0.54),
-				Vector2(-s * 0.62, s * 0.54),
+			var leg := _xform_pts(PackedVector2Array([
+				Vector2(-s * 0.18, -s * 0.84),
+				Vector2(s * 0.18, -s * 0.84),
+				Vector2(s * 0.20, -s * 0.14),
+				Vector2(-s * 0.20, -s * 0.14),
 			]), center, rot_rad)
-			_draw_poly_tabletop(canvas, upper, leather_hi, edge_w, a)
+			_draw_poly_tabletop(canvas, leg, foot_lo, edge_w, a)
 
-			var sole := _xform_pts(PackedVector2Array([
-				Vector2(-s * 0.62, s * 0.44),
-				Vector2(s * 0.78, s * 0.44),
-				Vector2(s * 0.78, s * 0.68),
-				Vector2(-s * 0.62, s * 0.68),
+			var toe_l := _xform_pts(PackedVector2Array([
+				Vector2(-s * 0.14, -s * 0.20),
+				Vector2(-s * 0.72, s * 0.46),
+				Vector2(-s * 0.52, s * 0.60),
+				Vector2(-s * 0.04, s * 0.04),
 			]), center, rot_rad)
-			_draw_poly_tabletop(canvas, sole, leather_lo, edge_w, a)
+			var toe_r := _xform_pts(PackedVector2Array([
+				Vector2(s * 0.14, -s * 0.20),
+				Vector2(s * 0.72, s * 0.46),
+				Vector2(s * 0.52, s * 0.60),
+				Vector2(s * 0.04, s * 0.04),
+			]), center, rot_rad)
+			var toe_c := _xform_pts(PackedVector2Array([
+				Vector2(-s * 0.14, -s * 0.20),
+				Vector2(s * 0.14, -s * 0.20),
+				Vector2(s * 0.12, s * 0.72),
+				Vector2(-s * 0.12, s * 0.72),
+			]), center, rot_rad)
+			_draw_poly_tabletop(canvas, toe_l, foot_hi, edge_w, a)
+			_draw_poly_tabletop(canvas, toe_r, foot_lo, edge_w, a)
+			_draw_poly_tabletop(canvas, toe_c, foot_hi, edge_w, a)
 
-			var wing := _xform_pts(PackedVector2Array([
-				Vector2(-s * 0.54, -s * 0.18),
-				Vector2(-s * 0.94, -s * 0.44),
-				Vector2(-s * 0.78, -s * 0.04),
-				Vector2(-s * 0.92, s * 0.18),
-				Vector2(-s * 0.56, s * 0.14),
+			# Sharp claws on the 3 toes
+			var claw_l := _xform_pts(PackedVector2Array([
+				Vector2(-s * 0.72, s * 0.46),
+				Vector2(-s * 0.88, s * 0.68),
+				Vector2(-s * 0.52, s * 0.60),
 			]), center, rot_rad)
-			_draw_poly_tabletop(canvas, wing, gold_wing, edge_w, a)
+			var claw_r := _xform_pts(PackedVector2Array([
+				Vector2(s * 0.72, s * 0.46),
+				Vector2(s * 0.88, s * 0.68),
+				Vector2(s * 0.52, s * 0.60),
+			]), center, rot_rad)
+			var claw_c := _xform_pts(PackedVector2Array([
+				Vector2(-s * 0.10, s * 0.70),
+				Vector2(0.0, s * 0.94),
+				Vector2(s * 0.10, s * 0.70),
+			]), center, rot_rad)
+			_draw_poly_tabletop(canvas, claw_l, claw_col, edge_w, a, false)
+			_draw_poly_tabletop(canvas, claw_r, claw_col, edge_w, a, false)
+			_draw_poly_tabletop(canvas, claw_c, claw_col, edge_w, a, false)
 
 		ItemData.SlotType.CARROT:
 			var rot_rad: float = -PI * 0.5 if odd_rot else 0.0
-			var orange_hi: Color = _col_a(Color(0.94, 0.50, 0.18, 1.0), a)
-			var orange_lo: Color = _col_a(Color(0.76, 0.32, 0.09, 1.0), a)
-			var leaf_hi: Color = _col_a(Color(0.34, 0.74, 0.38, 1.0), a)
-			var leaf_lo: Color = _col_a(Color(0.20, 0.52, 0.24, 1.0), a)
+			var orange_hi: Color = _col_a(Color(0.769, 0.325, 0.094, 1.0), a) # #C45318 Deep terracotta carrot
+			var orange_lo: Color = _col_a(Color(0.580, 0.220, 0.059, 1.0), a)
+			var leaf_hi: Color = _col_a(Color(0.133, 0.400, 0.212, 1.0), a)   # #226636 Pine green
+			var leaf_lo: Color = _col_a(Color(0.090, 0.282, 0.149, 1.0), a)
 
 			var leaf_l := _xform_pts(PackedVector2Array([
 				Vector2(0.0, -s * 0.42),
@@ -374,204 +463,281 @@ static func draw_item_glyph(
 			)
 
 		ItemData.SlotType.ROPE:
+			# Wiggling pink-coral Earthworm (Dżdżownica) with segments
 			var rot_rad: float = PI * 0.5 if odd_rot else 0.0
-			var hemp_hi: Color = _col_a(Color(0.84, 0.68, 0.44, 1.0), a)
-			var hemp_lo: Color = _col_a(Color(0.58, 0.42, 0.24, 1.0), a)
+			var worm_hi: Color = _col_a(Color(0.878, 0.482, 0.455, 1.0), a)
+			var worm_lo: Color = _col_a(Color(0.714, 0.322, 0.310, 1.0), a)
+			var band_col: Color = _col_a(Color(0.929, 0.635, 0.576, 1.0), a)
 
-			for idx in 3:
-				var ox: float = (-0.36 + float(idx) * 0.36) * s
-				var loop_pts := _xform_pts(PackedVector2Array([
-					Vector2(ox - s * 0.22, -s * 0.46),
-					Vector2(ox + s * 0.22, -s * 0.46),
-					Vector2(ox + s * 0.26, s * 0.46),
-					Vector2(ox - s * 0.26, s * 0.46),
-				]), center, rot_rad)
-				_draw_poly_tabletop(canvas, loop_pts, hemp_hi if idx % 2 == 0 else hemp_lo, edge_w, a)
-			var tail := _xform_pts(PackedVector2Array([
-				Vector2(-s * 0.86, s * 0.10),
-				Vector2(-s * 0.56, -s * 0.06),
-				Vector2(-s * 0.56, s * 0.14),
-				Vector2(-s * 0.86, s * 0.32),
+			var body := _xform_pts(PackedVector2Array([
+				Vector2(-s * 0.80, s * 0.26),
+				Vector2(-s * 0.56, -s * 0.26),
+				Vector2(-s * 0.10, -s * 0.44),
+				Vector2(s * 0.26, -s * 0.04),
+				Vector2(s * 0.56, s * 0.12),
+				Vector2(s * 0.82, -s * 0.16),
+				Vector2(s * 0.86, s * 0.10),
+				Vector2(s * 0.54, s * 0.40),
+				Vector2(s * 0.12, s * 0.24),
+				Vector2(-s * 0.18, -s * 0.12),
+				Vector2(-s * 0.46, s * 0.06),
+				Vector2(-s * 0.66, s * 0.46),
 			]), center, rot_rad)
-			_draw_poly_tabletop(canvas, tail, hemp_hi, edge_w, a)
+			_draw_poly_tabletop(canvas, body, worm_hi, edge_w, a)
+
+			var clitellum := _xform_pts(PackedVector2Array([
+				Vector2(-s * 0.24, -s * 0.40),
+				Vector2(s * 0.04, -s * 0.28),
+				Vector2(-s * 0.04, s * 0.02),
+				Vector2(-s * 0.28, -s * 0.12),
+			]), center, rot_rad)
+			_draw_poly_tabletop(canvas, clitellum, band_col, edge_w, a, false)
+
+			var seg_col := _col_a(worm_lo.darkened(0.35), a * 0.85)
+			for seg in [
+				[Vector2(-s * 0.62, s * 0.12), Vector2(-s * 0.48, s * 0.28)],
+				[Vector2(-s * 0.42, -s * 0.30), Vector2(-s * 0.32, -s * 0.06)],
+				[Vector2(s * 0.18, -s * 0.08), Vector2(s * 0.10, s * 0.20)],
+				[Vector2(s * 0.44, s * 0.08), Vector2(s * 0.44, s * 0.34)],
+			]:
+				canvas.draw_line(_xform_pt(seg[0], center, rot_rad), _xform_pt(seg[1], center, rot_rad), seg_col, 1.1)
+
+			var eye_p := _xform_pt(Vector2(s * 0.72, -s * 0.04), center, rot_rad)
+			canvas.draw_circle(eye_p, maxf(1.5, s * 0.07), _col_a(OUTLINE_COLOR, a))
 
 		ItemData.SlotType.WHETSTONE:
-			var stone_top: Color = _col_a(Color(0.58, 0.74, 0.84, 1.0), a)
-			var stone_side: Color = _col_a(Color(0.34, 0.48, 0.58, 1.0), a)
-			var spark: Color = _col_a(Color(0.96, 0.84, 0.42, 1.0), a)
+			# Smooth speckled Grit Pebble (Kamyk) with shine glint
+			var pebble_hi: Color = _col_a(Color(0.557, 0.588, 0.549, 1.0), a)
+			var pebble_lo: Color = _col_a(Color(0.365, 0.400, 0.369, 1.0), a)
+			var speck_dark: Color = _col_a(Color(0.220, 0.251, 0.231, 0.82), a)
+			var speck_light: Color = _col_a(Color(0.847, 0.824, 0.753, 0.80), a)
 
-			var top_face := PackedVector2Array([
-				center + Vector2(-s * 0.72, -s * 0.06),
-				center + Vector2(s * 0.18, -s * 0.58),
-				center + Vector2(s * 0.72, -s * 0.18),
-				center + Vector2(-s * 0.18, s * 0.34),
+			var rock := PackedVector2Array([
+				center + Vector2(-s * 0.78, s * 0.12),
+				center + Vector2(-s * 0.54, -s * 0.46),
+				center + Vector2(s * 0.10, -s * 0.60),
+				center + Vector2(s * 0.68, -s * 0.26),
+				center + Vector2(s * 0.78, s * 0.24),
+				center + Vector2(s * 0.24, s * 0.62),
+				center + Vector2(-s * 0.44, s * 0.56),
 			])
-			var side_face := PackedVector2Array([
-				center + Vector2(-s * 0.72, -s * 0.06),
-				center + Vector2(-s * 0.18, s * 0.34),
-				center + Vector2(s * 0.72, -s * 0.18),
-				center + Vector2(s * 0.72, s * 0.16),
-				center + Vector2(-s * 0.18, s * 0.68),
-				center + Vector2(-s * 0.72, s * 0.28),
+			var rock_shade := PackedVector2Array([
+				center + Vector2(-s * 0.44, s * 0.56),
+				center + Vector2(s * 0.08, s * 0.12),
+				center + Vector2(s * 0.78, s * 0.24),
+				center + Vector2(s * 0.24, s * 0.62),
 			])
-			_draw_poly_tabletop(canvas, side_face, stone_side, edge_w, a)
-			_draw_poly_tabletop(canvas, top_face, stone_top, edge_w, a)
-			var sp := center + Vector2(s * 0.46, -s * 0.56)
-			canvas.draw_line(sp + Vector2(-s * 0.20, 0.0), sp + Vector2(s * 0.20, 0.0), spark, 1.6)
-			canvas.draw_line(sp + Vector2(0.0, -s * 0.20), sp + Vector2(0.0, s * 0.20), spark, 1.6)
+			_draw_poly_tabletop(canvas, rock, pebble_hi, edge_w, a)
+			_draw_poly_tabletop(canvas, rock_shade, pebble_lo, edge_w, a, false)
+
+			canvas.draw_circle(center + Vector2(-s * 0.22, -s * 0.14), maxf(1.5, s * 0.07), speck_dark)
+			canvas.draw_circle(center + Vector2(s * 0.26, -s * 0.18), maxf(1.3, s * 0.06), speck_light)
+			canvas.draw_circle(center + Vector2(s * 0.06, s * 0.26), maxf(1.6, s * 0.08), speck_dark)
+			canvas.draw_circle(center + Vector2(-s * 0.36, s * 0.22), maxf(1.2, s * 0.05), speck_light)
+			canvas.draw_arc(center + Vector2(-s * 0.12, -s * 0.18), s * 0.32, PI * 1.08, PI * 1.48, 8, paper_hi, 1.6)
 
 		ItemData.SlotType.BUCKLER:
-			var rim_brass: Color = _col_a(Color(0.88, 0.71, 0.32, 1.0), a)
-			var face_hi: Color = _col_a(Color(0.34, 0.54, 0.80, 1.0), a)
-			var face_lo: Color = _col_a(Color(0.22, 0.36, 0.56, 1.0), a)
-			var boss_col: Color = _col_a(Color(0.88, 0.90, 0.93, 1.0), a)
+			# Woven golden-straw Bird Nest (Gniazdo)
+			var straw_hi: Color = _col_a(Color(0.831, 0.647, 0.286, 1.0), a)
+			var straw_lo: Color = _col_a(Color(0.561, 0.412, 0.145, 1.0), a)
+			var hollow_col: Color = _col_a(Color(0.278, 0.200, 0.082, 1.0), a)
+			var egg_col: Color = _col_a(Color(0.910, 0.886, 0.824, 1.0), a)
+			var ink_edge: Color = _col_a(OUTLINE_COLOR, a * 0.94)
 
 			if a > 0.28:
-				canvas.draw_circle(center + DROP_SHADOW_OFFSET, s * 0.84, Color(0.03, 0.03, 0.04, a * 0.34))
-			canvas.draw_circle(center, s * 0.82, _pigment_edge(rim_brass, a))
-			canvas.draw_circle(center, s * 0.76, rim_brass)
-			canvas.draw_circle(center, s * 0.57, _pigment_edge(face_hi, a))
-			canvas.draw_circle(center, s * 0.53, face_hi)
-			canvas.draw_arc(center, s * 0.28, -0.2, PI + 0.2, 16, face_lo, s * 0.44)
-			canvas.draw_circle(center, s * 0.21, _pigment_edge(boss_col, a))
-			canvas.draw_circle(center, s * 0.17, boss_col)
+				canvas.draw_circle(center + DROP_SHADOW_OFFSET, s * 0.82, Color(0.173, 0.118, 0.086, a * 0.22))
+			canvas.draw_circle(center, s * 0.80, straw_hi)
+			canvas.draw_arc(center, s * 0.80, 0.0, TAU, 28, ink_edge, edge_w)
+			canvas.draw_arc(center, s * 0.66, 0.1, PI - 0.1, 18, straw_lo, s * 0.22)
+			canvas.draw_circle(center, s * 0.44, hollow_col)
+			canvas.draw_arc(center, s * 0.44, 0.0, TAU, 22, ink_edge, edge_w)
+
+			# Woven straw texture strokes around the rim
+			var weave_col := _col_a(straw_lo.darkened(0.35), a * 0.85)
+			for ang_deg in [20, 75, 130, 185, 240, 295, 345]:
+				var ang: float = deg_to_rad(float(ang_deg))
+				var p0 := center + Vector2(cos(ang), sin(ang)) * s * 0.50
+				var p1 := center + Vector2(cos(ang + 0.35), sin(ang + 0.35)) * s * 0.74
+				canvas.draw_line(p0, p1, weave_col, 1.2)
+
+			# Cozy tiny eggs inside nest
+			canvas.draw_circle(center + Vector2(-s * 0.14, s * 0.04), s * 0.16, egg_col)
+			canvas.draw_arc(center + Vector2(-s * 0.14, s * 0.04), s * 0.16, 0.0, TAU, 14, ink_edge, 1.0)
+			canvas.draw_circle(center + Vector2(s * 0.14, -s * 0.04), s * 0.15, egg_col)
+			canvas.draw_arc(center + Vector2(s * 0.14, -s * 0.04), s * 0.15, 0.0, TAU, 14, ink_edge, 1.0)
 
 		ItemData.SlotType.DAGGER:
+			# Spotted cream-gold Battle Egg (Bojowe Jajko) with battle crack/glow
 			var rot_rad: float = -PI * 0.5 if odd_rot else 0.0
-			var blade_hi: Color = _col_a(Color(0.82, 0.90, 0.94, 1.0), a)
-			var blade_lo: Color = _col_a(Color(0.46, 0.62, 0.74, 1.0), a)
-			var crimson: Color = _col_a(Color(0.78, 0.24, 0.28, 1.0), a)
-			var brass: Color = _col_a(Color(0.88, 0.71, 0.32, 1.0), a)
+			var egg_hi: Color = _col_a(Color(0.929, 0.882, 0.745, 1.0), a)
+			var egg_lo: Color = _col_a(Color(0.769, 0.675, 0.478, 1.0), a)
+			var spot_col: Color = _col_a(Color(0.651, 0.459, 0.141, 0.88), a)
+			var crack_glow: Color = _col_a(Color(0.878, 0.659, 0.227, 1.0), a)
 
-			var b_l := _xform_pts(PackedVector2Array([
-				Vector2(0.0, -s * 0.92),
-				Vector2(-s * 0.22, -s * 0.18),
-				Vector2(-s * 0.14, s * 0.22),
-				Vector2(0.0, s * 0.22),
+			var egg_l := _xform_pts(PackedVector2Array([
+				Vector2(0.0, -s * 0.88),
+				Vector2(-s * 0.42, -s * 0.46),
+				Vector2(-s * 0.62, s * 0.16),
+				Vector2(-s * 0.44, s * 0.68),
+				Vector2(0.0, s * 0.86),
 			]), center, rot_rad)
-			var b_r := _xform_pts(PackedVector2Array([
-				Vector2(0.0, -s * 0.92),
-				Vector2(s * 0.22, -s * 0.18),
-				Vector2(s * 0.14, s * 0.22),
-				Vector2(0.0, s * 0.22),
+			var egg_r := _xform_pts(PackedVector2Array([
+				Vector2(0.0, -s * 0.88),
+				Vector2(s * 0.42, -s * 0.46),
+				Vector2(s * 0.62, s * 0.16),
+				Vector2(s * 0.44, s * 0.68),
+				Vector2(0.0, s * 0.86),
 			]), center, rot_rad)
-			_draw_poly_tabletop(canvas, b_l, blade_hi, edge_w, a)
-			_draw_poly_tabletop(canvas, b_r, blade_lo, edge_w, a)
+			_draw_poly_tabletop(canvas, egg_l, egg_hi, edge_w, a)
+			_draw_poly_tabletop(canvas, egg_r, egg_lo, edge_w, a)
 
-			var guard := _xform_pts(PackedVector2Array([
-				Vector2(-s * 0.40, s * 0.18),
-				Vector2(s * 0.40, s * 0.18),
-				Vector2(s * 0.32, s * 0.34),
-				Vector2(-s * 0.32, s * 0.34),
-			]), center, rot_rad)
-			_draw_poly_tabletop(canvas, guard, brass, edge_w, a)
+			canvas.draw_circle(_xform_pt(Vector2(-s * 0.24, -s * 0.24), center, rot_rad), maxf(1.8, s * 0.10), spot_col)
+			canvas.draw_circle(_xform_pt(Vector2(s * 0.26, s * 0.24), center, rot_rad), maxf(2.0, s * 0.11), spot_col)
+			canvas.draw_circle(_xform_pt(Vector2(-s * 0.18, s * 0.42), center, rot_rad), maxf(1.5, s * 0.08), spot_col)
 
-			var grip := _xform_pts(PackedVector2Array([
-				Vector2(-s * 0.10, s * 0.34),
-				Vector2(s * 0.10, s * 0.34),
-				Vector2(s * 0.12, s * 0.84),
-				Vector2(-s * 0.12, s * 0.84),
+			var crack := _xform_pts(PackedVector2Array([
+				Vector2(-s * 0.34, -s * 0.06),
+				Vector2(-s * 0.08, s * 0.08),
+				Vector2(s * 0.06, -s * 0.10),
+				Vector2(s * 0.34, s * 0.06),
 			]), center, rot_rad)
-			_draw_poly_tabletop(canvas, grip, crimson, edge_w, a)
+			canvas.draw_polyline(crack, crack_glow, maxf(2.2, edge_w * 1.4), true)
+			canvas.draw_polyline(crack, _col_a(OUTLINE_COLOR, a * 0.75), 1.0, true)
 
 		ItemData.SlotType.HERB:
-			var leaf_hi: Color = _col_a(Color(0.36, 0.78, 0.48, 1.0), a)
-			var leaf_lo: Color = _col_a(Color(0.20, 0.54, 0.30, 1.0), a)
-			var tie: Color = _col_a(Color(0.88, 0.71, 0.32, 1.0), a)
+			# Golden Wheat / Corn Kernel Bundle (Złote Ziarno)
+			var wheat_hi: Color = _col_a(Color(0.910, 0.722, 0.243, 1.0), a)
+			var wheat_lo: Color = _col_a(Color(0.714, 0.510, 0.133, 1.0), a)
+			var tie_col: Color = _col_a(Color(0.831, 0.243, 0.259, 1.0), a)
 
-			var l_leaf := PackedVector2Array([
-				center + Vector2(-s * 0.10, s * 0.36),
-				center + Vector2(-s * 0.78, -s * 0.12),
-				center + Vector2(-s * 0.52, -s * 0.52),
-				center + Vector2(-s * 0.08, s * 0.04),
+			var ear_l := PackedVector2Array([
+				center + Vector2(-s * 0.14, s * 0.42),
+				center + Vector2(-s * 0.74, -s * 0.20),
+				center + Vector2(-s * 0.62, -s * 0.64),
+				center + Vector2(-s * 0.30, -s * 0.42),
+				center + Vector2(-s * 0.06, s * 0.16),
 			])
-			var r_leaf := PackedVector2Array([
-				center + Vector2(s * 0.10, s * 0.36),
-				center + Vector2(s * 0.78, -s * 0.12),
-				center + Vector2(s * 0.52, -s * 0.52),
-				center + Vector2(s * 0.08, s * 0.04),
+			var ear_r := PackedVector2Array([
+				center + Vector2(s * 0.14, s * 0.42),
+				center + Vector2(s * 0.74, -s * 0.20),
+				center + Vector2(s * 0.62, -s * 0.64),
+				center + Vector2(s * 0.30, -s * 0.42),
+				center + Vector2(s * 0.06, s * 0.16),
 			])
-			var c_leaf := PackedVector2Array([
-				center + Vector2(0.0, s * 0.42),
-				center + Vector2(-s * 0.28, -s * 0.32),
-				center + Vector2(0.0, -s * 0.86),
-				center + Vector2(s * 0.28, -s * 0.32),
+			var ear_c := PackedVector2Array([
+				center + Vector2(0.0, s * 0.54),
+				center + Vector2(-s * 0.24, -s * 0.22),
+				center + Vector2(0.0, -s * 0.88),
+				center + Vector2(s * 0.24, -s * 0.22),
 			])
-			_draw_poly_tabletop(canvas, l_leaf, leaf_lo, edge_w, a)
-			_draw_poly_tabletop(canvas, r_leaf, leaf_lo, edge_w, a)
-			_draw_poly_tabletop(canvas, c_leaf, leaf_hi, edge_w, a)
+			_draw_poly_tabletop(canvas, ear_l, wheat_lo, edge_w, a)
+			_draw_poly_tabletop(canvas, ear_r, wheat_lo, edge_w, a)
+			_draw_poly_tabletop(canvas, ear_c, wheat_hi, edge_w, a)
+
+			# Wispy wheat awns
+			var awn_col := _col_a(wheat_hi, a * 0.9)
+			canvas.draw_line(center + Vector2(0.0, -s * 0.86), center + Vector2(0.0, -s * 0.98), awn_col, 1.2)
+			canvas.draw_line(center + Vector2(-s * 0.62, -s * 0.64), center + Vector2(-s * 0.76, -s * 0.82), awn_col, 1.1)
+			canvas.draw_line(center + Vector2(s * 0.62, -s * 0.64), center + Vector2(s * 0.76, -s * 0.82), awn_col, 1.1)
+
 			var ribbon := PackedVector2Array([
 				center + Vector2(-s * 0.24, s * 0.34),
 				center + Vector2(s * 0.24, s * 0.34),
-				center + Vector2(s * 0.20, s * 0.56),
-				center + Vector2(-s * 0.20, s * 0.56),
+				center + Vector2(s * 0.20, s * 0.58),
+				center + Vector2(-s * 0.20, s * 0.58),
 			])
-			_draw_poly_tabletop(canvas, ribbon, tie, edge_w, a)
+			_draw_poly_tabletop(canvas, ribbon, tie_col, edge_w, a, false)
 
 		ItemData.SlotType.FLINT:
-			var flint_hi: Color = _col_a(Color(0.45, 0.49, 0.56, 1.0), a)
-			var flint_lo: Color = _col_a(Color(0.28, 0.31, 0.37, 1.0), a)
-			var flame_out: Color = _col_a(Color(0.95, 0.52, 0.18, 1.0), a)
-			var flame_in: Color = _col_a(Color(0.98, 0.86, 0.38, 1.0), a)
+			# Fiery crimson Chili Pepper (Ostra Papryczka) with green stem & flame spark
+			var chili_hi: Color = _col_a(Color(0.831, 0.243, 0.259, 1.0), a)
+			var chili_lo: Color = _col_a(Color(0.580, 0.133, 0.149, 1.0), a)
+			var stem_col: Color = _col_a(Color(0.227, 0.549, 0.278, 1.0), a)
+			var flame_out: Color = _col_a(Color(0.878, 0.659, 0.227, 1.0), a)
 
-			var rock := PackedVector2Array([
-				center + Vector2(-s * 0.74, s * 0.48),
-				center + Vector2(-s * 0.56, -s * 0.24),
-				center + Vector2(0.0, -s * 0.34),
-				center + Vector2(s * 0.26, s * 0.34),
-				center + Vector2(-s * 0.22, s * 0.74),
+			var pod := PackedVector2Array([
+				center + Vector2(-s * 0.44, -s * 0.44),
+				center + Vector2(-s * 0.08, -s * 0.48),
+				center + Vector2(s * 0.28, -s * 0.06),
+				center + Vector2(s * 0.62, s * 0.52),
+				center + Vector2(s * 0.78, s * 0.80),
+				center + Vector2(s * 0.34, s * 0.70),
+				center + Vector2(-s * 0.18, s * 0.34),
+				center + Vector2(-s * 0.46, -s * 0.10),
 			])
-			var rock_shade := PackedVector2Array([
-				center + Vector2(-s * 0.22, s * 0.74),
-				center + Vector2(0.0, -s * 0.34),
-				center + Vector2(s * 0.26, s * 0.34),
+			var pod_shade := PackedVector2Array([
+				center + Vector2(-s * 0.08, -s * 0.48),
+				center + Vector2(s * 0.28, -s * 0.06),
+				center + Vector2(s * 0.62, s * 0.52),
+				center + Vector2(s * 0.78, s * 0.80),
+				center + Vector2(s * 0.22, s * 0.28),
+				center + Vector2(-s * 0.16, -s * 0.18),
 			])
-			_draw_poly_tabletop(canvas, rock, flint_hi, edge_w, a)
-			_draw_poly_tabletop(canvas, rock_shade, flint_lo, edge_w, a)
+			_draw_poly_tabletop(canvas, pod, chili_hi, edge_w, a)
+			_draw_poly_tabletop(canvas, pod_shade, chili_lo, edge_w, a)
 
-			var flame := PackedVector2Array([
-				center + Vector2(s * 0.16, s * 0.06),
-				center + Vector2(s * 0.10, -s * 0.52),
-				center + Vector2(s * 0.46, -s * 0.86),
-				center + Vector2(s * 0.76, -s * 0.36),
-				center + Vector2(s * 0.58, s * 0.12),
+			var stem := PackedVector2Array([
+				center + Vector2(-s * 0.54, -s * 0.38),
+				center + Vector2(-s * 0.58, -s * 0.74),
+				center + Vector2(-s * 0.36, -s * 0.82),
+				center + Vector2(-s * 0.28, -s * 0.56),
+				center + Vector2(-s * 0.04, -s * 0.48),
 			])
-			_draw_poly_tabletop(canvas, flame, flame_out, edge_w, a)
-			var flame_core := PackedVector2Array([
-				center + Vector2(s * 0.28, -s * 0.08),
-				center + Vector2(s * 0.44, -s * 0.56),
-				center + Vector2(s * 0.58, -s * 0.20),
+			_draw_poly_tabletop(canvas, stem, stem_col, edge_w, a, false)
+
+			# Flame spark near tip
+			var sp := center + Vector2(s * 0.56, -s * 0.48)
+			var spark := PackedVector2Array([
+				sp + Vector2(0.0, -s * 0.32),
+				sp + Vector2(s * 0.22, s * 0.06),
+				sp + Vector2(0.0, s * 0.24),
+				sp + Vector2(-s * 0.22, s * 0.06),
 			])
-			canvas.draw_colored_polygon(flame_core, flame_in)
+			_draw_poly_tabletop(canvas, spark, flame_out, edge_w, a, false)
+			canvas.draw_line(center + Vector2(-s * 0.28, -s * 0.18), center + Vector2(-s * 0.02, s * 0.20), paper_hi, 1.3)
 
 		ItemData.SlotType.RING:
-			var gold_hi: Color = _col_a(Color(0.92, 0.76, 0.32, 1.0), a)
-			var gold_lo: Color = _col_a(Color(0.68, 0.50, 0.18, 1.0), a)
-			var gem_hi: Color = _col_a(Color(0.92, 0.28, 0.38, 1.0), a)
-			var gem_lo: Color = _col_a(Color(0.62, 0.14, 0.22, 1.0), a)
+			# Brass Golden Barnyard Bell (Złoty Dzwonek) with clapper
+			var bell_hi: Color = _col_a(Color(0.878, 0.659, 0.227, 1.0), a)
+			var bell_lo: Color = _col_a(Color(0.651, 0.459, 0.102, 1.0), a)
+			var clapper_col: Color = _col_a(Color(0.498, 0.333, 0.071, 1.0), a)
+			var dark_mouth: Color = _col_a(Color(0.075, 0.098, 0.086, 1.0), a)
+			var ink_edge: Color = _col_a(OUTLINE_COLOR, a * 0.94)
 
-			var ring_center := center + Vector2(0.0, s * 0.20)
-			var band_w: float = maxf(3.0, s * 0.24)
-			if a > 0.28:
-				canvas.draw_arc(ring_center + DROP_SHADOW_OFFSET, s * 0.50, 0.0, TAU, 28, Color(0.03, 0.03, 0.04, a * 0.32), band_w + 1.0)
-			canvas.draw_arc(ring_center, s * 0.50, 0.0, TAU, 28, _pigment_edge(gold_lo, a), band_w + edge_w * 1.4)
-			canvas.draw_arc(ring_center, s * 0.50, 0.0, TAU, 28, gold_hi, band_w)
-			canvas.draw_arc(ring_center, s * 0.50, 0.2, PI - 0.2, 16, gold_lo, band_w * 0.72)
+			# Top ring loop
+			canvas.draw_arc(center + Vector2(0.0, -s * 0.72), s * 0.16, 0.0, TAU, 16, ink_edge, edge_w + 1.8)
+			canvas.draw_arc(center + Vector2(0.0, -s * 0.72), s * 0.16, 0.0, TAU, 16, bell_hi, 1.8)
 
-			var bezel_l := PackedVector2Array([
-				center + Vector2(0.0, -s * 0.82),
-				center + Vector2(-s * 0.36, -s * 0.46),
-				center + Vector2(-s * 0.24, -s * 0.20),
-				center + Vector2(0.0, -s * 0.20),
+			# Clapper ball
+			canvas.draw_circle(center + Vector2(0.0, s * 0.72), s * 0.18, clapper_col)
+			canvas.draw_arc(center + Vector2(0.0, s * 0.72), s * 0.18, 0.0, TAU, 16, ink_edge, edge_w)
+
+			# Bell body
+			var bell_l := PackedVector2Array([
+				center + Vector2(0.0, -s * 0.60),
+				center + Vector2(-s * 0.42, -s * 0.42),
+				center + Vector2(-s * 0.56, s * 0.22),
+				center + Vector2(-s * 0.76, s * 0.52),
+				center + Vector2(0.0, s * 0.58),
 			])
-			var bezel_r := PackedVector2Array([
-				center + Vector2(0.0, -s * 0.82),
-				center + Vector2(s * 0.36, -s * 0.46),
-				center + Vector2(s * 0.24, -s * 0.20),
-				center + Vector2(0.0, -s * 0.20),
+			var bell_r := PackedVector2Array([
+				center + Vector2(0.0, -s * 0.60),
+				center + Vector2(s * 0.42, -s * 0.42),
+				center + Vector2(s * 0.56, s * 0.22),
+				center + Vector2(s * 0.76, s * 0.52),
+				center + Vector2(0.0, s * 0.58),
 			])
-			_draw_poly_tabletop(canvas, bezel_l, gem_hi, edge_w, a)
-			_draw_poly_tabletop(canvas, bezel_r, gem_lo, edge_w, a)
+			_draw_poly_tabletop(canvas, bell_l, bell_hi, edge_w, a)
+			_draw_poly_tabletop(canvas, bell_r, bell_lo, edge_w, a)
+
+			var mouth := PackedVector2Array([
+				center + Vector2(-s * 0.58, s * 0.52),
+				center + Vector2(s * 0.58, s * 0.52),
+				center + Vector2(s * 0.36, s * 0.64),
+				center + Vector2(-s * 0.36, s * 0.64),
+			])
+			_draw_poly_tabletop(canvas, mouth, dark_mouth, edge_w, a, false)
+			canvas.draw_line(center + Vector2(-s * 0.28, -s * 0.28), center + Vector2(-s * 0.44, s * 0.24), paper_hi, 1.4)
 
 
 static func draw_trash_icon(canvas: CanvasItem, center: Vector2, size_px: float, color: Color) -> void:
@@ -626,8 +792,8 @@ static func draw_mini_shape(
 	top_left: Vector2,
 	cell_px := 6.0,
 	gap := 1.5,
-	fill_col := Color(0.76, 0.80, 0.88, 0.9),
-	border_col := Color(0.10, 0.12, 0.17, 1.0)
+	fill_col := Color(0.56, 0.62, 0.70, 0.92),
+	border_col := OUTLINE_COLOR
 ) -> void:
 	var step: float = cell_px + gap
 	for cy in grid_size.y:

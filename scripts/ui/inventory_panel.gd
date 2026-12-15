@@ -8,6 +8,20 @@ signal tag_unhovered
 signal drag_combos_changed(combos: Array, global_anchor: Vector2)
 signal item_action_sfx(sfx_name: String)
 
+const VOID_BG: Color = Color(0.173, 0.118, 0.086, 1.0)
+const INK_COLOR: Color = Color(0.173, 0.118, 0.086, 1.0)
+const PANEL_BG: Color = Color(0.969, 0.925, 0.831, 1.0)
+const PANEL_INSET: Color = Color(0.902, 0.835, 0.706, 1.0)
+const CARD_SURFACE: Color = Color(0.992, 0.969, 0.914, 1.0)
+const CARD_HOVER: Color = Color(1.000, 0.988, 0.953, 1.0)
+const BORDER_WOOD: Color = Color(0.557, 0.427, 0.298, 1.0)
+const BONE_TEXT: Color = Color(0.173, 0.118, 0.086, 1.0)
+const ASH_TEXT: Color = Color(0.435, 0.341, 0.247, 1.0)
+const GOLD_ACCENT: Color = Color(0.922, 0.643, 0.125, 1.0)
+const CRIMSON_ACCENT: Color = Color(0.859, 0.267, 0.275, 1.0)
+const AZURE_ACCENT: Color = Color(0.247, 0.588, 0.871, 1.0)
+const EMERALD_ACCENT: Color = Color(0.239, 0.659, 0.357, 1.0)
+
 var inventory_system: InventorySystem = null
 var backpack_grid: BackpackGrid = null
 var gear_slots_ui: Dictionary = {} # gear_key -> ItemSlot
@@ -30,33 +44,6 @@ var _held_origin_gear_key: String = ""
 var _press_mouse_pos: Vector2 = Vector2.ZERO
 var _is_dragging: bool = false
 var _drag_ghost: Control = null
-
-
-class _PaperDollBackdrop extends Control:
-	func _init() -> void:
-		mouse_filter = Control.MOUSE_FILTER_IGNORE
-
-	func _draw() -> void:
-		var line_col := Color(0.46, 0.39, 0.28, 0.55)
-		var sil_col := Color(0.13, 0.14, 0.18, 0.72)
-		# Connector lines behind helm (83..129, 2..44) -> armor (79..133, 48..102) -> boots (79..133, 108..150)
-		# and weapon (12..58, 42..110) -> armor <- offhand (154..200, 42..110)
-		draw_line(Vector2(106.0, 44.0), Vector2(106.0, 48.0), line_col, 2.0)
-		draw_line(Vector2(106.0, 102.0), Vector2(106.0, 108.0), line_col, 2.0)
-		draw_line(Vector2(58.0, 75.0), Vector2(79.0, 75.0), line_col, 2.0)
-		draw_line(Vector2(133.0, 75.0), Vector2(154.0, 75.0), line_col, 2.0)
-
-		# Subtle stylized Knight silhouette behind all 5 slots
-		var torso := PackedVector2Array([
-			Vector2(80.0, 48.0),
-			Vector2(132.0, 48.0),
-			Vector2(148.0, 66.0),
-			Vector2(134.0, 114.0),
-			Vector2(78.0, 114.0),
-			Vector2(64.0, 66.0),
-		])
-		draw_colored_polygon(torso, sil_col)
-		draw_circle(Vector2(106.0, 24.0), 17.0, sil_col)
 
 
 class DragGhost extends Control:
@@ -86,16 +73,16 @@ class DragGhost extends Control:
 			return
 		var rect := Rect2(Vector2.ZERO, size)
 		var border: Color = ItemGlyphs.get_rarity_color(item.rarity)
-		var bg := Color(0.118, 0.128, 0.172, 0.94).lerp(border, 0.14)
-		# Soft drop shadow
-		draw_rect(Rect2(Vector2(3.0, 4.0), size), Color(0.02, 0.02, 0.03, 0.45), true)
-		# Unified sculpted tabletop tile (no internal dividing lines)
+		var bg := Color(CARD_SURFACE.r, CARD_SURFACE.g, CARD_SURFACE.b, 0.96).lerp(border, 0.16)
+		# Warm drop shadow
+		draw_rect(Rect2(Vector2(3.0, 4.0), size), Color(0.173, 0.118, 0.086, 0.22), true)
+		# Sunlit cream drag tile
 		draw_rect(rect, bg, true)
-		draw_line(Vector2(2.0, 2.0), Vector2(size.x - 2.0, 2.0), Color(0.95, 0.91, 0.80, 0.24), 1.5)
-		draw_line(Vector2(2.0, 2.0), Vector2(2.0, size.y - 2.0), Color(0.95, 0.91, 0.80, 0.24), 1.5)
-		draw_rect(rect, border, false, 2.0)
+		draw_line(Vector2(2.0, 2.0), Vector2(size.x - 2.0, 2.0), Color(1.0, 0.992, 0.965, 0.85), 1.2)
+		draw_line(Vector2(2.0, 2.0), Vector2(2.0, size.y - 2.0), Color(1.0, 0.992, 0.965, 0.85), 1.2)
+		draw_rect(rect, border, false, 2.2)
 		var glyph_dim: float = minf(size.x, size.y) * 0.78
-		ItemGlyphs.draw_item_glyph(self, item.slot_type, size * 0.5, glyph_dim, Color(0.96, 0.94, 0.90, 1.0), item.rotation)
+		ItemGlyphs.draw_item_glyph(self, item.slot_type, size * 0.5, glyph_dim, Color(1.0, 1.0, 1.0, 1.0), item.rotation)
 
 
 func _init() -> void:
@@ -103,8 +90,8 @@ func _init() -> void:
 	custom_minimum_size = Vector2(420.0, 720.0)
 
 	var panel_sb := StyleBoxFlat.new()
-	panel_sb.bg_color = Color(0.063, 0.075, 0.106, 1.0)
-	panel_sb.border_color = Color(0.165, 0.196, 0.265, 1.0)
+	panel_sb.bg_color = PANEL_BG
+	panel_sb.border_color = INK_COLOR
 	panel_sb.border_width_left = 2
 	panel_sb.content_margin_left = 13
 	panel_sb.content_margin_right = 13
@@ -203,69 +190,37 @@ func build(p_inv: InventorySystem) -> void:
 	root_vbox.add_theme_constant_override("separation", 6)
 	add_child(root_vbox)
 
-	# 1. Top Section (154px): 5-Slot PoE Knight Paper-Doll (212x154) + Big Readable Stats (174x154)
-	var top_hbox := HBoxContainer.new()
-	top_hbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	top_hbox.add_theme_constant_override("separation", 6)
-	root_vbox.add_child(top_hbox)
-
-	var doll_panel := PanelContainer.new()
-	doll_panel.focus_mode = Control.FOCUS_NONE
-	doll_panel.custom_minimum_size = Vector2(212.0, 154.0)
-	var doll_sb := StyleBoxFlat.new()
-	doll_sb.bg_color = Color(0.058, 0.064, 0.090, 1.0)
-	doll_sb.border_color = Color(0.286, 0.259, 0.231, 0.9)
-	doll_sb.set_border_width_all(1)
-	doll_sb.set_corner_radius_all(8)
-	doll_panel.add_theme_stylebox_override("panel", doll_sb)
-	top_hbox.add_child(doll_panel)
-
-	var doll_canvas := Control.new()
-	doll_canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	doll_canvas.custom_minimum_size = Vector2(212.0, 154.0)
-	doll_panel.add_child(doll_canvas)
-
-	var backdrop := _PaperDollBackdrop.new()
-	backdrop.set_anchors_preset(Control.PRESET_FULL_RECT)
-	doll_canvas.add_child(backdrop)
-
-	_add_gear_slot(doll_canvas, "helm", ItemData.SlotType.HELM, Vector2(83.0, 2.0), Vector2(46.0, 40.0))
-	_add_gear_slot(doll_canvas, "weapon", ItemData.SlotType.WEAPON, Vector2(12.0, 40.0), Vector2(46.0, 66.0))
-	_add_gear_slot(doll_canvas, "armor", ItemData.SlotType.ARMOR, Vector2(79.0, 46.0), Vector2(54.0, 52.0))
-	_add_gear_slot(doll_canvas, "offhand", ItemData.SlotType.OFFHAND, Vector2(154.0, 40.0), Vector2(46.0, 66.0))
-	_add_gear_slot(doll_canvas, "boots", ItemData.SlotType.BOOTS, Vector2(79.0, 104.0), Vector2(54.0, 42.0))
-
-	var stats_col := VBoxContainer.new()
-	stats_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	stats_col.custom_minimum_size = Vector2(174.0, 154.0)
-	stats_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	stats_col.add_theme_constant_override("separation", 5)
-	top_hbox.add_child(stats_col)
+	# 1. Top Section (~60px): Crisp 3-column horizontal Stats strip (HP, ATAK, SZYBKOŚĆ)
+	var stats_row := HBoxContainer.new()
+	stats_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stats_row.custom_minimum_size = Vector2(0.0, 60.0)
+	stats_row.add_theme_constant_override("separation", 6)
+	root_vbox.add_child(stats_row)
 
 	_stat_tiles.clear()
-	_add_stat_tile(stats_col, "hp", "HP")
-	_add_stat_tile(stats_col, "atk", "ATAK")
-	_add_stat_tile(stats_col, "speed", "SZYBKOŚĆ")
+	_add_stat_tile(stats_row, "hp", "HP")
+	_add_stat_tile(stats_row, "atk", "ATAK")
+	_add_stat_tile(stats_row, "speed", "SZYBKOŚĆ")
 
-	# 2. Middle Section: PLECAK (7x4 Sweep-Line Relic Grid)
+	# 2. Middle Section: KURA (7x6 Chicken-Silhouette Sweep-Line Grid)
 	_grid_header = Label.new()
-	_grid_header.text = "PLECAK (15/28) • UKŁADANIE"
+	_grid_header.text = "KURA (16/28) • UKŁADANIE"
 	_grid_header.add_theme_font_override("font", CartoonThemeFactory.create_display_font())
-	_grid_header.add_theme_font_size_override("font_size", 16)
-	_grid_header.add_theme_color_override("font_color", Color(0.92, 0.90, 0.88, 1.0))
+	_grid_header.add_theme_font_size_override("font_size", 15)
+	_grid_header.add_theme_color_override("font_color", BONE_TEXT)
 	root_vbox.add_child(_grid_header)
 
 	var grid_box := PanelContainer.new()
 	grid_box.focus_mode = Control.FOCUS_NONE
 	var g_sb := StyleBoxFlat.new()
-	g_sb.bg_color = Color(0.048, 0.056, 0.082, 1.0)
-	g_sb.border_color = Color(0.165, 0.196, 0.265, 1.0)
-	g_sb.set_border_width_all(1)
-	g_sb.set_corner_radius_all(8)
-	g_sb.content_margin_left = 6
-	g_sb.content_margin_right = 6
-	g_sb.content_margin_top = 8
-	g_sb.content_margin_bottom = 6
+	g_sb.bg_color = PANEL_INSET
+	g_sb.border_color = BORDER_WOOD
+	g_sb.set_border_width_all(2)
+	g_sb.set_corner_radius_all(12)
+	g_sb.content_margin_left = 10
+	g_sb.content_margin_right = 10
+	g_sb.content_margin_top = 20
+	g_sb.content_margin_bottom = 12
 	grid_box.add_theme_stylebox_override("panel", g_sb)
 	root_vbox.add_child(grid_box)
 
@@ -295,7 +250,7 @@ func build(p_inv: InventorySystem) -> void:
 	_stash_header.text = "SCHOWEK (0/7)"
 	_stash_header.add_theme_font_override("font", CartoonThemeFactory.create_body_font())
 	_stash_header.add_theme_font_size_override("font_size", 11)
-	_stash_header.add_theme_color_override("font_color", Color(0.70, 0.69, 0.76, 1.0))
+	_stash_header.add_theme_color_override("font_color", ASH_TEXT)
 	root_vbox.add_child(_stash_header)
 
 	var stash_center := CenterContainer.new()
@@ -332,25 +287,9 @@ func build(p_inv: InventorySystem) -> void:
 	inventory_system.gear_triggered.connect(_on_gear_triggered)
 	inventory_system.relic_triggered.connect(_on_relic_triggered)
 	inventory_system.sweep_updated.connect(_on_sweep_updated)
+	inventory_system.sweep_phase_changed.connect(_on_sweep_phase_changed)
 	refresh_items()
 	update_stats(inventory_system.stats)
-
-
-func _add_gear_slot(parent: Control, gear_key: String, hint_slot: int, pos: Vector2, sz: Vector2) -> void:
-	var slot := ItemSlot.new()
-	slot.gear_hint_slot = hint_slot
-	slot.setup(inventory_system, "gear", gear_key, "", sz)
-	slot.position = pos
-	slot.size = sz
-	slot.slot_pressed.connect(_on_slot_pressed)
-	slot.slot_released.connect(_on_slot_released)
-	slot.item_hovered.connect(func(it: ItemData, node: Control) -> void:
-		if _held_item == null:
-			slot_item_hovered.emit(it, node.global_position)
-	)
-	slot.item_unhovered.connect(func(_node: Control) -> void: slot_item_unhovered.emit())
-	parent.add_child(slot)
-	gear_slots_ui[gear_key] = slot
 
 
 func _on_grid_cell_pressed(cell: Vector2i, button: int) -> void:
@@ -457,6 +396,9 @@ func _on_slot_pressed(slot_node: ItemSlot, button: int) -> void:
 
 	if slot_node.slot_kind != "stash":
 		return
+	if inventory_system.is_backpack_locked():
+		item_action_sfx.emit("hurt")
+		return
 	var idx: int = int(slot_node.slot_id)
 	if button == MOUSE_BUTTON_RIGHT and _held_item == null:
 		if inventory_system.auto_place_from_stash(idx):
@@ -481,6 +423,9 @@ func _on_slot_released(slot_node: ItemSlot, button: int) -> void:
 			_clear_held()
 			item_action_sfx.emit("equip")
 		elif slot_node.slot_kind == "stash":
+			if inventory_system != null and inventory_system.is_backpack_locked():
+				item_action_sfx.emit("hurt")
+				return
 			_try_drop_on_stash(int(slot_node.slot_id))
 		elif slot_node.slot_kind == "gear":
 			_try_drop_on_gear(str(slot_node.slot_id))
@@ -566,8 +511,8 @@ func _refresh_gear_drop_highlights() -> void:
 func _refresh_grid_header() -> void:
 	if _grid_header == null or inventory_system == null:
 		return
-	var suffix: String = "AKTYWACJA 🔒" if inventory_system.is_backpack_locked() else "UKŁADANIE"
-	_grid_header.text = "PLECAK (%d/%d) • %s" % [inventory_system.get_unlocked_count(), InventorySystem.GRID_CELLS, suffix]
+	var suffix: String = "TURA WALKI 🔒" if inventory_system.is_backpack_locked() else "UKŁADANIE"
+	_grid_header.text = "KURA (%d/%d) • %s" % [inventory_system.get_unlocked_count(), inventory_system.get_shape_cell_count(), suffix]
 
 
 func refresh_items() -> void:
@@ -608,6 +553,18 @@ func _on_sweep_updated(_progress: float) -> void:
 		backpack_grid.queue_redraw()
 
 
+func _on_sweep_phase_changed(new_phase: int) -> void:
+	if new_phase == InventorySystem.SweepPhase.SWEEP:
+		cancel_held_item()
+		slot_item_unhovered.emit()
+	_refresh_grid_header()
+	for slot: ItemSlot in stash_slots:
+		if slot != null:
+			slot.queue_redraw()
+	if backpack_grid != null:
+		backpack_grid.queue_redraw()
+
+
 func update_stats(s: HeroStats) -> void:
 	if _stat_tiles.is_empty():
 		return
@@ -622,13 +579,13 @@ func update_stats(s: HeroStats) -> void:
 		for ser: Dictionary in s.active_series:
 			var sname: String = str(ser.get("name", ""))
 			if not sname.is_empty():
-				var scol: Color = ser.get("color", Color(0.76, 0.80, 0.88, 1.0)) as Color
+				var scol: Color = ser.get("color", BORDER_WOOD) as Color
 				var sdesc: String = str(ser.get("desc", ""))
 				_add_pill_badge(sname, false, scol, "Seria Uzbrojenia", sdesc, [])
 		for c: Dictionary in s.active_combos:
 			var cname: String = str(c.get("name", ""))
 			if not cname.is_empty():
-				var ccol: Color = c.get("color", Color(0.961, 0.812, 0.345, 1.0)) as Color
+				var ccol: Color = c.get("color", GOLD_ACCENT) as Color
 				var cdesc: String = str(c.get("desc", ""))
 				var citems: Array = c.get("items", []) as Array
 				_add_pill_badge("★ " + cname, true, ccol, "Kombo Reliktów", cdesc, citems)
@@ -638,7 +595,7 @@ func update_stats(s: HeroStats) -> void:
 				var is_active: bool = str(tag.get("kind", "passive")) == "active"
 				var tdesc: String = str(tag.get("desc", ""))
 				var sub: String = "Umiejętność Aktywna" if is_active else "Umiejętność Pasywna"
-				var tcol: Color = Color(0.961, 0.812, 0.345, 1.0) if is_active else Color(0.45, 0.72, 0.98, 1.0)
+				var tcol: Color = GOLD_ACCENT if is_active else AZURE_ACCENT
 				_add_pill_badge(lbl, is_active, tcol, sub, tdesc, [])
 		_tags_flow.visible = _tags_flow.get_child_count() > 0
 
@@ -658,45 +615,51 @@ func _set_stat_tile(key: String, total_val: float, bonus_val: float) -> void:
 		bonus_lbl.visible = false
 
 
-func _add_stat_tile(parent_col: VBoxContainer, key: String, title: String) -> void:
+func _add_stat_tile(parent_row: BoxContainer, key: String, title: String) -> void:
 	var tile := PanelContainer.new()
 	tile.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tile.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.055, 0.068, 0.100, 1.0)
-	sb.border_color = Color(0.15, 0.18, 0.25, 1.0)
+	sb.bg_color = CARD_SURFACE
+	sb.border_color = BORDER_WOOD
 	sb.set_border_width_all(1)
 	sb.set_corner_radius_all(6)
-	sb.content_margin_left = 10
-	sb.content_margin_right = 10
+	sb.content_margin_left = 8
+	sb.content_margin_right = 8
 	sb.content_margin_top = 4
 	sb.content_margin_bottom = 4
 	tile.add_theme_stylebox_override("panel", sb)
-	parent_col.add_child(tile)
+	parent_row.add_child(tile)
 
-	var hbox := HBoxContainer.new()
-	hbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hbox.alignment = BoxContainer.ALIGNMENT_CENTER
-	hbox.add_theme_constant_override("separation", 6)
-	tile.add_child(hbox)
+	var vbox := VBoxContainer.new()
+	vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vbox.alignment = BoxContainer.ALIGNMENT_CENTER
+	vbox.add_theme_constant_override("separation", 0)
+	tile.add_child(vbox)
 
 	var name_lbl := Label.new()
 	name_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	name_lbl.text = title
-	name_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	name_lbl.add_theme_font_override("font", CartoonThemeFactory.create_body_font())
-	name_lbl.add_theme_font_size_override("font_size", 12)
-	name_lbl.add_theme_color_override("font_color", Color(0.604, 0.643, 0.722, 1.0))
-	hbox.add_child(name_lbl)
+	name_lbl.add_theme_font_size_override("font_size", 10)
+	name_lbl.add_theme_color_override("font_color", ASH_TEXT)
+	vbox.add_child(name_lbl)
+
+	var val_row := HBoxContainer.new()
+	val_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	val_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	val_row.add_theme_constant_override("separation", 4)
+	vbox.add_child(val_row)
 
 	var val_lbl := Label.new()
 	val_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	val_lbl.text = "0"
 	val_lbl.add_theme_font_override("font", CartoonThemeFactory.create_display_font())
 	val_lbl.add_theme_font_size_override("font_size", 20)
-	val_lbl.add_theme_color_override("font_color", Color(0.933, 0.949, 0.969, 1.0))
-	hbox.add_child(val_lbl)
+	val_lbl.add_theme_color_override("font_color", BONE_TEXT)
+	val_row.add_child(val_lbl)
 
 	var bonus_lbl := Label.new()
 	bonus_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -704,9 +667,9 @@ func _add_stat_tile(parent_col: VBoxContainer, key: String, title: String) -> vo
 	bonus_lbl.visible = false
 	bonus_lbl.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 	bonus_lbl.add_theme_font_override("font", CartoonThemeFactory.create_body_font())
-	bonus_lbl.add_theme_font_size_override("font_size", 13)
-	bonus_lbl.add_theme_color_override("font_color", Color(0.486, 0.878, 0.659, 1.0))
-	hbox.add_child(bonus_lbl)
+	bonus_lbl.add_theme_font_size_override("font_size", 12)
+	bonus_lbl.add_theme_color_override("font_color", EMERALD_ACCENT)
+	val_row.add_child(bonus_lbl)
 
 	_stat_tiles[key] = {"value": val_lbl, "bonus": bonus_lbl}
 
@@ -716,14 +679,13 @@ func _add_pill_badge(badge_text: String, is_gold: bool, custom_accent: Color = C
 	pill.mouse_filter = Control.MOUSE_FILTER_STOP
 	pill.mouse_default_cursor_shape = Control.CURSOR_HELP
 	var has_custom: bool = custom_accent.a > 0.01
+	var text_col: Color = Color(0.557, 0.322, 0.024, 1.0) if is_gold else INK_COLOR
+	var border_col: Color = custom_accent if has_custom else (GOLD_ACCENT if is_gold else BORDER_WOOD)
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.14, 0.11, 0.05, 0.95) if is_gold else Color(0.09, 0.11, 0.16, 0.95)
-	if has_custom:
-		sb.border_color = Color(custom_accent.r, custom_accent.g, custom_accent.b, 0.85)
-	else:
-		sb.border_color = Color(0.961, 0.812, 0.345, 0.90) if is_gold else Color(0.28, 0.34, 0.46, 0.90)
+	sb.bg_color = CARD_SURFACE.lerp(GOLD_ACCENT, 0.24) if is_gold else CARD_SURFACE
+	sb.border_color = Color(border_col.r, border_col.g, border_col.b, 0.95)
 	sb.set_border_width_all(1)
-	sb.set_corner_radius_all(5)
+	sb.set_corner_radius_all(8)
 	sb.content_margin_left = 8
 	sb.content_margin_right = 8
 	sb.content_margin_top = 3
@@ -735,11 +697,10 @@ func _add_pill_badge(badge_text: String, is_gold: bool, custom_accent: Color = C
 	lbl.text = badge_text
 	lbl.add_theme_font_override("font", CartoonThemeFactory.create_body_font())
 	lbl.add_theme_font_size_override("font_size", 13)
-	var txt_col: Color = custom_accent if has_custom else (Color(0.961, 0.812, 0.345, 1.0) if is_gold else Color(0.933, 0.949, 0.969, 1.0))
-	lbl.add_theme_color_override("font_color", txt_col)
+	lbl.add_theme_color_override("font_color", text_col)
 	pill.add_child(lbl)
 
-	var accent_out: Color = txt_col
+	var accent_out: Color = text_col
 	var ids_copy: Array = item_ids.duplicate()
 	pill.mouse_entered.connect(func() -> void:
 		if _held_item == null:

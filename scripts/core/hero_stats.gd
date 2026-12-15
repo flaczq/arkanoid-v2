@@ -5,7 +5,7 @@ const BASE_MAX_HP: float = 10.0
 const BASE_ATTACK: float = 1.0
 const BASE_MOVE_SPEED: float = 3.0
 const SPEED_PX_PER_POINT: float = 14.0
-const BASE_ATTACK_RANGE: float = 54.0
+const BASE_ATTACK_RANGE: float = 68.0
 const BASE_ATTACK_INTERVAL: float = 1.05
 const RANGE_PX_PER_TIER: float = 22.0
 const BASE_FIRE_INTERVAL: float = 1.05
@@ -93,7 +93,7 @@ func recalculate_from_grid(placed_items: Array[Dictionary], skills: Dictionary =
 	recalculate_from_loadout({}, placed_items, skills)
 
 
-func recalculate_from_loadout(gear_slots: Dictionary, placed_relics: Array[Dictionary], skills: Dictionary = {}) -> void:
+func recalculate_from_loadout(_gear_slots: Dictionary, placed_items: Array[Dictionary], skills: Dictionary = {}) -> void:
 	max_hp = BASE_MAX_HP
 	attack_damage = BASE_ATTACK
 	move_speed = BASE_MOVE_SPEED
@@ -130,72 +130,10 @@ func recalculate_from_loadout(gear_slots: Dictionary, placed_relics: Array[Dicti
 	relic_combo_ids.clear()
 
 	var perk_seen: Dictionary = {}
-	var series_counts: Dictionary = {}
-	var storm_atk_spd_mult: float = 1.0
 
-	# Phase 1: Sum Paper-Doll Gear modifiers & count Gear Series
-	for g_key_var in gear_slots.keys():
-		var g_key: String = str(g_key_var)
-		var g_item: ItemData = gear_slots.get(g_key, null) as ItemData
-		if g_item == null:
-			continue
-		if g_item.slot_type == ItemData.SlotType.WEAPON:
-			has_weapon = true
-		elif g_item.slot_type == ItemData.SlotType.BOOTS:
-			has_boots = true
-		elif g_item.slot_type == ItemData.SlotType.ARMOR:
-			has_armor = true
-		elif g_item.slot_type == ItemData.SlotType.HELM:
-			has_helm = true
-		elif g_item.slot_type == ItemData.SlotType.OFFHAND:
-			has_offhand = true
-
-		if int(g_item.rarity) > highest_rarity:
-			highest_rarity = int(g_item.rarity)
-
-		var mods: Dictionary = g_item.modifiers
-		max_hp += float(mods.get("max_hp", 0.0))
-		attack_damage += float(mods.get("attack_damage", 0.0))
-		move_speed += float(mods.get("move_speed", 0.0))
-		bonus_range_tiers += int(round(float(mods.get("attack_range", 0.0))))
-
-		if not g_item.series_id.is_empty():
-			series_counts[g_item.series_id] = int(series_counts.get(g_item.series_id, 0)) + 1
-
-		_apply_special_perk(g_item.special_perk, perk_seen)
-
-	# Apply Gear Series bonuses (2+ matching pieces on Paper-Doll)
-	for sid_var in series_counts.keys():
-		var sid: String = str(sid_var)
-		var cnt: int = int(series_counts[sid])
-		if cnt < 2:
-			continue
-		var sname: String = ItemData.get_series_name(sid)
-		active_series.append({
-			"id": sid,
-			"name": "Seria %s (%d)" % [sname, cnt],
-			"desc": ItemData.get_series_bonus_desc(sid),
-			"count": cnt,
-			"color": ItemData.get_series_color(sid),
-		})
-		match sid:
-			"crimson":
-				attack_damage += 1.0
-				move_speed += 2.0
-			"iron":
-				max_hp += 4.0
-				attack_damage += 1.0
-			"storm":
-				move_speed += 2.0
-				storm_atk_spd_mult = 0.78
-			"sun":
-				max_hp += 3.0
-				has_auto_shield = true
-				auto_shield_rank = maxi(auto_shield_rank, 1)
-
-	# Phase 2: Evaluate Relic-to-Relic orthogonal adjacency combos in Backpack
-	var n_relics: int = placed_relics.size()
-	for entry: Dictionary in placed_relics:
+	# Phase 1: Evaluate unified backpack adjacency combos & Ring amps
+	var n_items: int = placed_items.size()
+	for entry: Dictionary in placed_items:
 		var r_item: ItemData = entry.get("item", null) as ItemData
 		if r_item == null:
 			continue
@@ -203,20 +141,19 @@ func recalculate_from_loadout(gear_slots: Dictionary, placed_relics: Array[Dicti
 			highest_rarity = int(r_item.rarity)
 		relic_amps[r_item.id] = 1.0 + float(int(r_item.rarity)) * 0.15
 		relic_combo_ids[r_item.id] = []
-		_apply_special_perk(r_item.special_perk, perk_seen)
 
 	var combo_registry: Dictionary = {}
-	var link_col := Color(0.96, 0.78, 0.28, 1.0)
-	for i in range(n_relics):
-		var item_a: ItemData = placed_relics[i].get("item", null) as ItemData
-		if item_a == null or not item_a.is_relic():
+	var link_col := Color(0.76, 0.56, 0.18, 1.0)
+	for i in range(n_items):
+		var item_a: ItemData = placed_items[i].get("item", null) as ItemData
+		if item_a == null:
 			continue
-		var pos_a: Vector2i = placed_relics[i].get("pos", Vector2i.ZERO)
-		for j in range(i + 1, n_relics):
-			var item_b: ItemData = placed_relics[j].get("item", null) as ItemData
-			if item_b == null or not item_b.is_relic():
+		var pos_a: Vector2i = placed_items[i].get("pos", Vector2i.ZERO)
+		for j in range(i + 1, n_items):
+			var item_b: ItemData = placed_items[j].get("item", null) as ItemData
+			if item_b == null:
 				continue
-			var pos_b: Vector2i = placed_relics[j].get("pos", Vector2i.ZERO)
+			var pos_b: Vector2i = placed_items[j].get("pos", Vector2i.ZERO)
 			if not ItemData.are_items_adjacent(item_a, pos_a, item_b, pos_b):
 				continue
 			var combo: Dictionary = ItemData.get_combo_between(item_a, item_b)
@@ -254,30 +191,52 @@ func recalculate_from_loadout(gear_slots: Dictionary, placed_relics: Array[Dicti
 				"color": link_col,
 			})
 
+	# Phase 2: Sum all placed items' own modifiers (amplified by Rings)
+	for entry: Dictionary in placed_items:
+		var item: ItemData = entry.get("item", null) as ItemData
+		if item == null:
+			continue
+		match item.slot_type:
+			ItemData.SlotType.WEAPON: has_weapon = true
+			ItemData.SlotType.BOOTS: has_boots = true
+			ItemData.SlotType.ARMOR: has_armor = true
+			ItemData.SlotType.HELM: has_helm = true
+			ItemData.SlotType.OFFHAND: has_offhand = true
+
+		var mult: float = 1.0
+		if float(relic_amps.get(item.id, 1.0)) > 1.30:
+			mult = 1.35
+		var mods: Dictionary = item.modifiers
+		max_hp += round(float(mods.get("max_hp", 0.0)) * mult)
+		attack_damage += round(float(mods.get("attack_damage", 0.0)) * mult)
+		move_speed += round(float(mods.get("move_speed", 0.0)) * mult)
+		bonus_range_tiers += int(round(float(mods.get("attack_range", 0.0))))
+		_apply_special_perk(item.special_perk, perk_seen)
+
 	# Phase 3: Apply acquired Hades/VS skills
 	var r_dodge: int = int(skills.get("dodge_roll", 0))
 	if r_dodge > 0:
 		has_dodge_roll = true
 		dodge_roll_rank = maxi(dodge_roll_rank, r_dodge)
-		_add_perk_tag(perk_seen, "Przewrót" if r_dodge == 1 else "Przewrót %d" % r_dodge)
+		_add_perk_tag(perk_seen, "Zryw Skrzydeł" if r_dodge == 1 else "Zryw Skrzydeł %d" % r_dodge)
 
 	var r_shock: int = int(skills.get("shockwave_slash", 0))
 	if r_shock > 0:
 		has_shockwave = true
 		shockwave_rank += r_shock
-		_add_perk_tag(perk_seen, "Fala Ciosu" if r_shock == 1 else "Fala %d" % r_shock)
+		_add_perk_tag(perk_seen, "Fala Piór" if r_shock == 1 else "Fala Piór %d" % r_shock)
 
 	var r_shield: int = int(skills.get("auto_shield", 0))
 	if r_shield > 0:
 		has_auto_shield = true
 		auto_shield_rank += r_shield
-		_add_perk_tag(perk_seen, "Tarcza")
+		_add_perk_tag(perk_seen, "Puchowa Osłona")
 
 	var r_blade: int = int(skills.get("blade_throw", 0))
 	if r_blade > 0:
 		has_blade_throw = true
 		blade_throw_rank = r_blade
-		_add_perk_tag(perk_seen, "Rzut Ostrzem" if r_blade == 1 else "Ostrze %d" % r_blade)
+		_add_perk_tag(perk_seen, "Rzut Piórem" if r_blade == 1 else "Rzut Piórem %d" % r_blade)
 
 	var r_swift: int = int(skills.get("swift_step", 0))
 	if r_swift > 0:
@@ -294,6 +253,8 @@ func recalculate_from_loadout(gear_slots: Dictionary, placed_relics: Array[Dicti
 
 	var r_quick: int = int(skills.get("quick_swing", 0))
 	var r_wide: int = int(skills.get("wide_cleave", 0))
+	if r_wide > 0:
+		attack_damage += float(r_wide) * 1.0
 	var r_leech: int = int(skills.get("life_leech", 0))
 	if r_leech > 0:
 		life_leech_per_kill = float(r_leech) * 1.0
@@ -318,13 +279,13 @@ func recalculate_from_loadout(gear_slots: Dictionary, placed_relics: Array[Dicti
 	max_hp = clampf(max_hp, 6.0, 99.0)
 	attack_damage = clampf(attack_damage, 1.0, 40.0)
 	move_speed = clampf(move_speed, 2.0, 16.0)
-	attack_range = clampf(BASE_ATTACK_RANGE + float(bonus_range_tiers) * RANGE_PX_PER_TIER, 48.0, 175.0)
+	attack_range = clampf(BASE_ATTACK_RANGE + float(bonus_range_tiers) * RANGE_PX_PER_TIER, 60.0, 195.0)
 	cleave_arc_deg = 85.0 + float(r_wide) * 32.0 + (20.0 if has_weapon else 0.0)
 
 	bonus_hp = max_hp - BASE_MAX_HP
 	bonus_attack = attack_damage - BASE_ATTACK
 	bonus_speed = move_speed - BASE_MOVE_SPEED
-	attack_interval = clampf(BASE_ATTACK_INTERVAL * storm_atk_spd_mult * pow(0.85, r_quick) - bonus_speed * 0.025, 0.34, 1.15)
+	attack_interval = clampf(BASE_ATTACK_INTERVAL * pow(0.85, r_quick) - bonus_speed * 0.025, 0.34, 1.15)
 	fire_interval = attack_interval
 
 	orb_damage = attack_damage
@@ -337,19 +298,19 @@ func _apply_special_perk(perk: String, perk_seen: Dictionary) -> void:
 		"dodge_roll":
 			has_dodge_roll = true
 			dodge_roll_rank = maxi(dodge_roll_rank, 1)
-			_add_perk_tag(perk_seen, "Przewrót")
+			_add_perk_tag(perk_seen, "Zryw Skrzydeł")
 		"double_shot":
 			has_double_shot = true
 			has_shockwave = true
 			shockwave_rank = maxi(shockwave_rank, 1)
-			_add_perk_tag(perk_seen, "Fala Ostrza")
+			_add_perk_tag(perk_seen, "Fala Piór")
 		"auto_shield":
 			has_auto_shield = true
 			auto_shield_rank = maxi(auto_shield_rank, 1)
-			_add_perk_tag(perk_seen, "Tarcza")
+			_add_perk_tag(perk_seen, "Puchowa Osłona")
 		"ricochet":
 			has_ricochet = true
-			_add_perk_tag(perk_seen, "Rykoszet")
+			_add_perk_tag(perk_seen, "Odbicie")
 
 
 func _add_perk_tag(seen: Dictionary, label: String) -> void:

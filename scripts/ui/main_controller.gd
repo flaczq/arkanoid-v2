@@ -20,13 +20,29 @@ extends Control
 @onready var intermission_title: Label = $RootHBox/ArenaHost/IntermissionOverlay/VBox/TitleLabel
 @onready var intermission_sub: Label = $RootHBox/ArenaHost/IntermissionOverlay/VBox/SubLabel
 @onready var skills_hbox: HBoxContainer = $RootHBox/ArenaHost/IntermissionOverlay/VBox/SkillsHBox
-@onready var game_over_overlay: PanelContainer = $RootHBox/ArenaHost/GameOverOverlay
-@onready var game_over_stats: Label = $RootHBox/ArenaHost/GameOverOverlay/VBox/StatsLabel
-@onready var restart_btn: Button = $RootHBox/ArenaHost/GameOverOverlay/VBox/RestartButton
+@onready var game_over_overlay: ColorRect = $RootHBox/ArenaHost/GameOverOverlay
+@onready var game_over_card: PanelContainer = $RootHBox/ArenaHost/GameOverOverlay/Center/GameOverCard
+@onready var game_over_title: Label = $RootHBox/ArenaHost/GameOverOverlay/Center/GameOverCard/VBox/TitleLabel
+@onready var game_over_stats: Label = $RootHBox/ArenaHost/GameOverOverlay/Center/GameOverCard/VBox/StatsLabel
+@onready var restart_btn: Button = $RootHBox/ArenaHost/GameOverOverlay/Center/GameOverCard/VBox/RestartButton
 @onready var pause_overlay: ColorRect = $PauseOverlay
 @onready var pause_card: PanelContainer = $PauseOverlay/Center/PauseCard
+@onready var pause_title: Label = $PauseOverlay/Center/PauseCard/VBox/TitleLabel
 @onready var resume_btn: Button = $PauseOverlay/Center/PauseCard/VBox/ButtonsHBox/ResumeButton
 @onready var new_run_btn: Button = $PauseOverlay/Center/PauseCard/VBox/ButtonsHBox/NewRunButton
+
+const PARCHMENT_CARD := Color(0.992, 0.969, 0.914, 1.0) # CARD_SURFACE #FDF7E9
+const PARCHMENT_MODAL := Color(0.969, 0.925, 0.831, 1.0) # PANEL_BG #F7ECD4
+const PARCHMENT_HOVER := Color(1.000, 0.988, 0.953, 1.0) # CARD_HOVER #FFFDF3
+const PARCHMENT_ACTIVE := Color(0.902, 0.835, 0.706, 1.0) # PANEL_INSET #E6D5B4
+const PENCIL_BORDER := Color(0.173, 0.118, 0.086, 1.0) # OUTLINE_INK #2C1E16
+const BORDER_WARM := Color(0.557, 0.427, 0.298, 1.0) # BORDER_WARM #8E6D4C
+const INK_TEXT := Color(0.173, 0.118, 0.086, 1.0) # TEXT_DARK #2C1E16
+const OCHRE_ACTIVE := Color(0.922, 0.643, 0.125, 1.0) # SUNNY_GOLD #EBA420
+const CRIMSON_CRAYON := Color(0.859, 0.267, 0.275, 1.0) # BERRY_RED #DB4446
+const PENCIL_ACTIVE := Color(0.922, 0.643, 0.125, 1.0) # SUNNY_GOLD #EBA420
+const PENCIL_PASSIVE := Color(0.247, 0.588, 0.871, 1.0) # SKY_BLUE #3F96DE
+const PENCIL_UPGRADE := Color(0.239, 0.659, 0.357, 1.0) # LEAF_GREEN #3DA85B
 
 var inventory_system: InventorySystem = null
 var sfx: SfxSynth = null
@@ -37,13 +53,15 @@ var _current_sim_speed: float = 1.0
 var _current_stance: int = 1 # Hero.Stance.BALANCED
 var _current_map_num: int = 1
 var _is_hovering_slot_or_tag: bool = false
+var _control_hint_bar: PanelContainer = null
+var _start_turn_btn: Button = null
 
 
 class SkillGlyphView extends Control:
 	var mode: String = "skill" # "skill" | "gear"
 	var icon_id: String = ""
 	var gear_slot_type: int = ItemData.SlotType.WEAPON
-	var accent: Color = Color(0.95, 0.79, 0.30, 1.0)
+	var accent: Color = Color(0.620, 0.408, 0.051, 1.0)
 
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -63,7 +81,7 @@ class SkillGlyphView extends Control:
 
 	func _draw() -> void:
 		if mode == "gear":
-			ItemGlyphs.draw_item_glyph(self, gear_slot_type, size * 0.5, 52.0, Color(0.96, 0.94, 0.90, 1.0), 0)
+			ItemGlyphs.draw_item_glyph(self, gear_slot_type, size * 0.5, 52.0, accent, 0)
 			return
 		if icon_id.is_empty():
 			return
@@ -80,6 +98,7 @@ func _ready() -> void:
 	inventory_system = InventorySystem.new()
 	inventory_system.name = "InventorySystem"
 	add_child(inventory_system)
+	arena.set_inventory_system(inventory_system)
 
 	inventory_panel.build(inventory_system)
 
@@ -101,10 +120,18 @@ func _ready() -> void:
 	if arena.has_signal("hero_gear_used"):
 		arena.connect("hero_gear_used", inventory_system.notify_gear_used)
 
+	arena_host.gui_input.connect(_on_arena_host_gui_input)
+
 	arena.hp_changed.connect(_on_hp_changed)
 	arena.map_changed.connect(_on_map_changed)
+	if arena.has_signal("battle_state_changed"):
+		arena.connect("battle_state_changed", _on_battle_state_changed)
+	if arena.has_signal("battle_prep_changed"):
+		arena.connect("battle_prep_changed", _on_battle_prep_changed)
 	if arena.has_signal("room_changed"):
 		arena.connect("room_changed", _on_room_changed)
+	if arena.has_signal("room_cleared_changed"):
+		arena.connect("room_cleared_changed", _on_room_cleared_changed)
 	arena.targets_changed.connect(_on_targets_changed)
 	arena.boss_hp_changed.connect(_on_boss_hp_changed)
 	arena.loot_collected.connect(_on_loot_collected)
@@ -118,6 +145,15 @@ func _ready() -> void:
 	speed_1x_btn.pressed.connect(func() -> void: _set_sim_speed(1.0))
 	speed_2x_btn.pressed.connect(func() -> void: _set_sim_speed(2.0))
 	pause_btn.pressed.connect(_toggle_pause)
+
+	stance_aggro_btn.visible = true
+	stance_bal_btn.visible = true
+	stance_def_btn.visible = true
+	speed_1x_btn.visible = true
+	speed_2x_btn.visible = true
+	$ControlsBar/Spacer.visible = true
+	_build_control_hint_bar()
+	_build_start_turn_button()
 
 	_cache_skill_cards()
 
@@ -161,7 +197,7 @@ func _cache_skill_cards() -> void:
 			"name": card_panel.get_node("VBox/NameLabel") as Label,
 			"desc": card_panel.get_node("VBox/DescLabel") as Label,
 			"key": card_panel.get_node("VBox/KeyBadge") as Label,
-			"accent": Color(0.95, 0.79, 0.30, 1.0),
+			"accent": PENCIL_ACTIVE,
 		})
 
 
@@ -170,15 +206,18 @@ func _style_skill_card(idx: int, hovered: bool) -> void:
 		return
 	var card: Dictionary = _skill_cards[idx]
 	var panel: PanelContainer = card["panel"] as PanelContainer
-	var accent: Color = card.get("accent", Color(0.95, 0.79, 0.30, 1.0)) as Color
-	var bg: Color = Color(0.11, 0.135, 0.195, 1.0) if hovered else Color(0.085, 0.102, 0.145, 1.0)
-	var border: Color = accent if hovered else accent.lerp(CartoonThemeFactory.INK_COLOR, 0.45)
+	var accent: Color = card.get("accent", PENCIL_ACTIVE) as Color
+	var bg: Color = PARCHMENT_HOVER if hovered else PARCHMENT_CARD
+	var border: Color = accent if hovered else PENCIL_BORDER
 	var sb: StyleBoxFlat = CartoonThemeFactory.make_comic_box(bg, border, 2 if hovered else 1, 8)
 	sb.content_margin_left = 12
 	sb.content_margin_right = 12
 	sb.content_margin_top = 12
 	sb.content_margin_bottom = 12
 	panel.add_theme_stylebox_override("panel", sb)
+	(card["name"] as Label).add_theme_color_override("font_color", INK_TEXT)
+	(card["desc"] as Label).add_theme_color_override("font_color", INK_TEXT)
+	(card["key"] as Label).add_theme_color_override("font_color", INK_TEXT)
 
 
 func _load_or_init() -> void:
@@ -211,16 +250,18 @@ func _input(event: InputEvent) -> void:
 				KEY_3:
 					_choose_reward(2)
 					get_viewport().set_input_as_handled()
+	elif not intermission_overlay.visible and _start_turn_btn != null and _start_turn_btn.visible:
+		if event.is_action_pressed("launch_ball"):
+			arena.start_player_turn()
+			get_viewport().set_input_as_handled()
 
 
-func _physics_process(delta: float) -> void:
+func _physics_process(_delta: float) -> void:
 	if Input.is_action_just_pressed("pause_game") and not game_over_overlay.visible:
 		if inventory_panel.has_held_item():
 			inventory_panel.cancel_held_item()
 		else:
 			_toggle_pause()
-	if inventory_system != null and arena != null and arena.phase == Arena.Phase.COMBAT and not arena.is_paused:
-		inventory_system.step_sweep(delta * _current_sim_speed, true)
 
 
 func _set_stance(s: int) -> void:
@@ -230,12 +271,44 @@ func _set_stance(s: int) -> void:
 	_refresh_stance_buttons()
 
 
+func _style_parchment_button(btn: Button, is_active: bool = false) -> void:
+	var border_col: Color = OCHRE_ACTIVE if is_active else PENCIL_BORDER
+	var border_w: int = 3 if is_active else 2
+	var normal_bg: Color = PARCHMENT_ACTIVE if is_active else PARCHMENT_CARD
+	var hover_bg: Color = PARCHMENT_HOVER
+	var pressed_bg: Color = PARCHMENT_ACTIVE
+
+	var normal_sb: StyleBoxFlat = CartoonThemeFactory.make_comic_box(normal_bg, border_col, border_w, 8)
+	normal_sb.content_margin_left = 12
+	normal_sb.content_margin_right = 12
+	normal_sb.content_margin_top = 6
+	normal_sb.content_margin_bottom = 6
+
+	var hover_sb: StyleBoxFlat = CartoonThemeFactory.make_comic_box(hover_bg, border_col, border_w, 8)
+	hover_sb.content_margin_left = 12
+	hover_sb.content_margin_right = 12
+	hover_sb.content_margin_top = 6
+	hover_sb.content_margin_bottom = 6
+
+	var pressed_sb: StyleBoxFlat = CartoonThemeFactory.make_comic_box(pressed_bg, border_col, border_w, 8)
+	pressed_sb.content_margin_left = 12
+	pressed_sb.content_margin_right = 12
+	pressed_sb.content_margin_top = 6
+	pressed_sb.content_margin_bottom = 6
+
+	btn.add_theme_stylebox_override("normal", normal_sb)
+	btn.add_theme_stylebox_override("hover", hover_sb)
+	btn.add_theme_stylebox_override("pressed", pressed_sb)
+	btn.add_theme_stylebox_override("focus", hover_sb)
+	btn.add_theme_color_override("font_color", INK_TEXT)
+	btn.add_theme_color_override("font_hover_color", INK_TEXT)
+	btn.add_theme_color_override("font_pressed_color", INK_TEXT)
+
+
 func _refresh_stance_buttons() -> void:
-	var active_sb: StyleBoxFlat = CartoonThemeFactory.make_comic_box(Color(0.24, 0.19, 0.12, 1.0), Color(0.86, 0.70, 0.34, 1.0), 2, 5)
-	var idle_sb: StyleBoxFlat = CartoonThemeFactory.make_comic_box(Color(0.08, 0.10, 0.14, 0.92), CartoonThemeFactory.INK_COLOR, 1, 5)
-	stance_aggro_btn.add_theme_stylebox_override("normal", active_sb if _current_stance == 0 else idle_sb)
-	stance_bal_btn.add_theme_stylebox_override("normal", active_sb if _current_stance == 1 else idle_sb)
-	stance_def_btn.add_theme_stylebox_override("normal", active_sb if _current_stance == 2 else idle_sb)
+	_style_parchment_button(stance_aggro_btn, _current_stance == 0)
+	_style_parchment_button(stance_bal_btn, _current_stance == 1)
+	_style_parchment_button(stance_def_btn, _current_stance == 2)
 
 
 func _set_sim_speed(spd: float) -> void:
@@ -246,11 +319,9 @@ func _set_sim_speed(spd: float) -> void:
 
 
 func _refresh_speed_buttons() -> void:
-	var active_sb: StyleBoxFlat = CartoonThemeFactory.make_comic_box(Color(0.20, 0.25, 0.36, 1.0), Color(0.55, 0.62, 0.78, 1.0), 1, 5)
-	var idle_sb: StyleBoxFlat = CartoonThemeFactory.make_comic_box(Color(0.08, 0.10, 0.14, 0.92), CartoonThemeFactory.INK_COLOR, 1, 5)
-	speed_1x_btn.add_theme_stylebox_override("normal", active_sb if _current_sim_speed < 1.5 else idle_sb)
-	speed_2x_btn.add_theme_stylebox_override("normal", active_sb if _current_sim_speed >= 1.5 else idle_sb)
-	pause_btn.add_theme_stylebox_override("normal", active_sb if pause_overlay.visible else idle_sb)
+	_style_parchment_button(speed_1x_btn, _current_sim_speed < 1.5)
+	_style_parchment_button(speed_2x_btn, _current_sim_speed >= 1.5)
+	_style_parchment_button(pause_btn, pause_overlay.visible)
 
 
 func _toggle_pause() -> void:
@@ -265,52 +336,65 @@ func _toggle_pause() -> void:
 
 func _style_hud() -> void:
 	var top_hud: PanelContainer = $RootHBox/ArenaHost/TopHud
-	var hud_sb: StyleBoxFlat = CartoonThemeFactory.make_comic_box(Color(0.063, 0.075, 0.106, 0.94), CartoonThemeFactory.INK_COLOR, 1, 6)
+	var hud_sb: StyleBoxFlat = CartoonThemeFactory.make_comic_box(Color(PARCHMENT_MODAL, 0.96), PENCIL_BORDER, 2, 10)
 	hud_sb.content_margin_left = 14
 	hud_sb.content_margin_right = 14
 	hud_sb.content_margin_top = 6
 	hud_sb.content_margin_bottom = 6
 	top_hud.add_theme_stylebox_override("panel", hud_sb)
+	map_label.add_theme_color_override("font_color", INK_TEXT)
+	targets_label.add_theme_color_override("font_color", INK_TEXT)
+	hp_label.add_theme_color_override("font_color", INK_TEXT)
 
-	var boss_sb: StyleBoxFlat = CartoonThemeFactory.make_comic_box(Color(0.08, 0.10, 0.15, 0.92), CartoonThemeFactory.CRIMSON, 1, 6)
+	var boss_sb: StyleBoxFlat = CartoonThemeFactory.make_comic_box(Color(PARCHMENT_MODAL, 0.96), PENCIL_BORDER, 2, 10)
 	boss_sb.content_margin_left = 12
 	boss_sb.content_margin_right = 12
 	boss_sb.content_margin_top = 5
 	boss_sb.content_margin_bottom = 6
 	boss_bar_panel.add_theme_stylebox_override("panel", boss_sb)
+	boss_name_label.add_theme_color_override("font_color", CRIMSON_CRAYON)
 
-	var bar_bg := StyleBoxFlat.new()
-	bar_bg.bg_color = Color(0.05, 0.06, 0.08, 1.0)
-	bar_bg.set_corner_radius_all(4)
+	var bar_bg := CartoonThemeFactory.make_comic_box(PARCHMENT_ACTIVE, PENCIL_BORDER, 2, 5)
 	var bar_fill := StyleBoxFlat.new()
-	bar_fill.bg_color = CartoonThemeFactory.CRIMSON
-	bar_fill.set_corner_radius_all(4)
+	bar_fill.bg_color = CRIMSON_CRAYON
+	bar_fill.set_corner_radius_all(3)
 	boss_hp_bar.add_theme_stylebox_override("background", bar_bg)
 	boss_hp_bar.add_theme_stylebox_override("fill", bar_fill)
 
-	var inter_sb: StyleBoxFlat = CartoonThemeFactory.make_comic_box(Color(0.063, 0.075, 0.106, 0.98), Color(0.26, 0.30, 0.40, 1.0), 2, 8)
+	var inter_sb: StyleBoxFlat = CartoonThemeFactory.make_comic_box(Color(PARCHMENT_MODAL, 0.98), PENCIL_BORDER, 3, 12)
 	inter_sb.content_margin_left = 18
 	inter_sb.content_margin_right = 18
 	inter_sb.content_margin_top = 16
 	inter_sb.content_margin_bottom = 16
 	intermission_overlay.add_theme_stylebox_override("panel", inter_sb)
+	intermission_title.add_theme_color_override("font_color", INK_TEXT)
+	intermission_sub.add_theme_color_override("font_color", BORDER_WARM)
 
 	for i in _skill_cards.size():
 		_style_skill_card(i, false)
 
-	var over_sb: StyleBoxFlat = CartoonThemeFactory.make_comic_box(Color(0.063, 0.075, 0.106, 0.98), CartoonThemeFactory.CRIMSON, 2, 8)
+	var over_sb: StyleBoxFlat = CartoonThemeFactory.make_comic_box(Color(PARCHMENT_CARD, 0.98), PENCIL_BORDER, 3, 12)
 	over_sb.content_margin_left = 26
 	over_sb.content_margin_right = 26
 	over_sb.content_margin_top = 22
 	over_sb.content_margin_bottom = 22
-	game_over_overlay.add_theme_stylebox_override("panel", over_sb)
+	game_over_card.add_theme_stylebox_override("panel", over_sb)
+	game_over_title.add_theme_color_override("font_color", CRIMSON_CRAYON)
+	game_over_stats.add_theme_color_override("font_color", INK_TEXT)
+	_style_parchment_button(restart_btn, false)
 
-	var pause_sb: StyleBoxFlat = CartoonThemeFactory.make_comic_box(Color(0.063, 0.075, 0.106, 0.98), Color(0.26, 0.30, 0.40, 1.0), 2, 8)
+	pause_overlay.color = Color(0.14, 0.10, 0.07, 0.55)
+	game_over_overlay.color = Color(0.14, 0.10, 0.07, 0.55)
+
+	var pause_sb: StyleBoxFlat = CartoonThemeFactory.make_comic_box(Color(PARCHMENT_CARD, 0.98), PENCIL_BORDER, 3, 12)
 	pause_sb.content_margin_left = 22
 	pause_sb.content_margin_right = 22
 	pause_sb.content_margin_top = 18
 	pause_sb.content_margin_bottom = 18
 	pause_card.add_theme_stylebox_override("panel", pause_sb)
+	pause_title.add_theme_color_override("font_color", INK_TEXT)
+	_style_parchment_button(resume_btn, false)
+	_style_parchment_button(new_run_btn, false)
 
 
 func _on_sfx_event(sfx_name: String) -> void:
@@ -332,12 +416,8 @@ func _on_item_reforged(item: ItemData, upgraded: bool) -> void:
 		arena.show_banner_text(msg, col, 20)
 
 
-func _on_boss_hp_changed(active: bool, cur_hp: float, max_hp: float, b_name: String) -> void:
-	boss_bar_panel.visible = active
-	if active:
-		boss_name_label.text = b_name
-		boss_hp_bar.max_value = max_hp
-		boss_hp_bar.value = cur_hp
+func _on_boss_hp_changed(_active: bool, _cur_hp: float, _max_hp: float, _b_name: String) -> void:
+	boss_bar_panel.visible = false
 
 
 func _on_stats_changed(stats: HeroStats) -> void:
@@ -351,60 +431,165 @@ func _on_loot_collected(item: ItemData) -> void:
 func _on_hp_changed(cur: float, mx: float) -> void:
 	hp_label.text = "%d/%d" % [int(ceil(cur)), int(round(mx))]
 	var low_hp: bool = (mx > 0.0 and cur / mx <= 0.35)
-	hp_label.add_theme_color_override("font_color", Color(0.92, 0.36, 0.40, 1.0) if low_hp else Color(0.91, 0.925, 0.95, 1.0))
+	hp_label.add_theme_color_override("font_color", CRIMSON_CRAYON if low_hp else INK_TEXT)
+
+
+func _on_arena_host_gui_input(event: InputEvent) -> void:
+	if arena == null:
+		return
+	if event is InputEventMouseMotion:
+		var mm: InputEventMouseMotion = event as InputEventMouseMotion
+		if arena.has_method("set_mouse_hover"):
+			arena.set_mouse_hover(mm.position)
+	elif event is InputEventMouseButton:
+		var mb: InputEventMouseButton = event as InputEventMouseButton
+		if mb.pressed and (mb.button_index == MOUSE_BUTTON_LEFT or mb.button_index == MOUSE_BUTTON_RIGHT):
+			if pause_overlay.visible or intermission_overlay.visible or game_over_overlay.visible:
+				return
+			if inventory_panel != null and inventory_panel.has_held_item():
+				return
+			if mb.button_index == MOUSE_BUTTON_LEFT and arena.has_method("handle_arena_click"):
+				arena.handle_arena_click(mb.position)
+				arena_host.accept_event()
+			elif mb.button_index == MOUSE_BUTTON_RIGHT and arena.has_method("handle_arena_right_click"):
+				arena.handle_arena_right_click(mb.position)
+				arena_host.accept_event()
+
+
+func _build_control_hint_bar() -> void:
+	var hint_panel := PanelContainer.new()
+	hint_panel.name = "ControlHintBar"
+	hint_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hint_panel.anchor_left = 0.5
+	hint_panel.anchor_right = 0.5
+	hint_panel.offset_left = -310.0
+	hint_panel.offset_right = 310.0
+	hint_panel.offset_top = 684.0
+	hint_panel.offset_bottom = 712.0
+	var sb: StyleBoxFlat = CartoonThemeFactory.make_comic_box(Color(PARCHMENT_MODAL, 0.95), PENCIL_BORDER, 2, 8)
+	sb.content_margin_left = 14
+	sb.content_margin_right = 14
+	sb.content_margin_top = 3
+	sb.content_margin_bottom = 3
+	hint_panel.add_theme_stylebox_override("panel", sb)
+
+	var lbl := Label.new()
+	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	lbl.text = "Kura sama eksploruje polanę • Kliknij, aby wskazać cel • Układaj plecak przed walką!"
+	lbl.add_theme_color_override("font_color", INK_TEXT)
+	lbl.add_theme_font_size_override("font_size", 12)
+	hint_panel.add_child(lbl)
+	arena_host.add_child(hint_panel)
+	_control_hint_bar = hint_panel
+
+
+func _build_start_turn_button() -> void:
+	var btn := Button.new()
+	btn.name = "StartTurnBtn"
+	btn.text = "▶ WALCZ!  [Spacja]"
+	btn.anchor_left = 0.5
+	btn.anchor_right = 0.5
+	btn.offset_left = -140.0
+	btn.offset_right = 140.0
+	btn.offset_top = 618.0
+	btn.offset_bottom = 670.0
+	btn.focus_mode = Control.FOCUS_NONE
+	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	btn.visible = false
+
+	var normal_sb: StyleBoxFlat = CartoonThemeFactory.make_comic_box(PENCIL_UPGRADE, PENCIL_BORDER, 3, 12)
+	var hover_sb: StyleBoxFlat = CartoonThemeFactory.make_comic_box(Color(0.30, 0.74, 0.43, 1.0), PENCIL_BORDER, 3, 12)
+	var pressed_sb: StyleBoxFlat = CartoonThemeFactory.make_comic_box(Color(0.18, 0.55, 0.28, 1.0), PENCIL_BORDER, 3, 12)
+	for sb: StyleBoxFlat in [normal_sb, hover_sb, pressed_sb]:
+		sb.content_margin_left = 16
+		sb.content_margin_right = 16
+		sb.content_margin_top = 8
+		sb.content_margin_bottom = 8
+		sb.shadow_color = Color(0.173, 0.118, 0.086, 0.35)
+		sb.shadow_size = 4
+		sb.shadow_offset = Vector2(0.0, 3.0)
+
+	btn.add_theme_stylebox_override("normal", normal_sb)
+	btn.add_theme_stylebox_override("hover", hover_sb)
+	btn.add_theme_stylebox_override("pressed", pressed_sb)
+	btn.add_theme_stylebox_override("focus", hover_sb)
+	btn.add_theme_color_override("font_color", PARCHMENT_CARD)
+	btn.add_theme_color_override("font_hover_color", Color.WHITE)
+	btn.add_theme_color_override("font_pressed_color", PARCHMENT_CARD)
+	btn.add_theme_font_size_override("font_size", 20)
+
+	btn.pressed.connect(func() -> void:
+		if arena != null:
+			arena.start_player_turn()
+	)
+	arena_host.add_child(btn)
+	_start_turn_btn = btn
+
+
+func _on_battle_prep_changed(in_prep: bool, _turn_num: int) -> void:
+	if _start_turn_btn != null:
+		_start_turn_btn.visible = in_prep
+
+
+func _on_battle_state_changed(in_battle: bool) -> void:
+	if not in_battle and inventory_system != null:
+		inventory_system.reset_sweep_cycle()
+	if _control_hint_bar != null:
+		_control_hint_bar.visible = not in_battle
+
+
+func _on_room_cleared_changed(is_cleared: bool) -> void:
+	if is_cleared and inventory_system != null:
+		inventory_system.reset_sweep_cycle()
 
 
 func _on_map_changed(val: int) -> void:
 	_current_map_num = val
-	map_label.text = "POZIOM %d" % val
+	map_label.text = "POLANA %d" % val
 	inventory_system.current_map_level = val
 
 
 func _on_room_changed(room_idx: int, total_rooms: int, is_boss: bool) -> void:
 	if is_boss:
-		map_label.text = "POZIOM %d • BOSS" % _current_map_num
+		map_label.text = "POLANA %d • BOSS" % _current_map_num
 	else:
-		map_label.text = "POZIOM %d • POKÓJ %d/%d" % [_current_map_num, room_idx, total_rooms]
+		map_label.text = "POLANA %d • POKÓJ %d/%d" % [_current_map_num, room_idx, total_rooms]
 
 
 func _on_targets_changed(remaining: int) -> void:
-	targets_label.text = "CELE: %d" % remaining
+	targets_label.text = "WROGOWIE: %d" % remaining
 
 
-func _roll_reward_choices(cleared_map: int) -> Array[Dictionary]:
+func _has_upgradeable_item() -> bool:
+	if inventory_system == null:
+		return false
+	for entry: Dictionary in inventory_system.placed_items:
+		var it: ItemData = entry.get("item", null) as ItemData
+		if it != null and int(it.rarity) < int(ItemData.Rarity.UNIQUE):
+			return true
+	for st_var in inventory_system.stash:
+		var it: ItemData = st_var as ItemData
+		if it != null and int(it.rarity) < int(ItemData.Rarity.UNIQUE):
+			return true
+	return false
+
+
+func _roll_reward_choices(_cleared_map: int) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
-	if cleared_map <= 1:
-		var off_slots: Array[int] = [ItemData.SlotType.WEAPON, ItemData.SlotType.BOOTS]
-		var def_slots: Array[int] = [ItemData.SlotType.ARMOR, ItemData.SlotType.HELM, ItemData.SlotType.OFFHAND]
-		var g1: ItemData = LootGenerator.generate_gear(cleared_map, ItemData.Rarity.NORMAL, off_slots[randi() % off_slots.size()])
-		var g2: ItemData = LootGenerator.generate_gear(cleared_map, ItemData.Rarity.NORMAL, def_slots[randi() % def_slots.size()])
-		out.append({"reward_kind": "gear", "gear": g1})
-		out.append({"reward_kind": "gear", "gear": g2})
-		var sks: Array[Dictionary] = SkillPool.roll_choices(inventory_system.acquired_skills, 1)
-		if not sks.is_empty():
-			var sk: Dictionary = sks[0]
-			sk["reward_kind"] = "skill"
-			out.append(sk)
-		else:
-			out.append({"reward_kind": "gear", "gear": LootGenerator.generate_gear(cleared_map, ItemData.Rarity.NORMAL, -1)})
-	else:
-		var gear_count: int = 1 if (randi() % 2 == 0) else 2
-		var skill_count: int = 3 - gear_count
-		var sks: Array[Dictionary] = SkillPool.roll_choices(inventory_system.acquired_skills, skill_count)
-		var actual_gear: int = 3 - sks.size()
-		var used_slots: Array[int] = []
-		for _gi in actual_gear:
-			var pool: Array[int] = []
-			for st: int in LootGenerator.GEAR_SLOTS:
-				if not (st in used_slots):
-					pool.append(st)
-			var chosen_slot: int = pool[randi() % pool.size()] if not pool.is_empty() else -1
-			if chosen_slot >= 0:
-				used_slots.append(chosen_slot)
-			out.append({"reward_kind": "gear", "gear": LootGenerator.generate_gear(cleared_map, ItemData.Rarity.NORMAL, chosen_slot)})
-		for sk: Dictionary in sks:
-			sk["reward_kind"] = "skill"
-			out.append(sk)
+	var can_upgrade: bool = _has_upgradeable_item()
+	var skill_target: int = 2 if can_upgrade else 3
+	var sks: Array[Dictionary] = SkillPool.roll_choices(inventory_system.acquired_skills, skill_target)
+	for sk: Dictionary in sks:
+		sk["reward_kind"] = "skill"
+		out.append(sk)
+	if can_upgrade:
+		out.append({
+			"reward_kind": "upgrade",
+			"name": "Ulepsz przedmiot",
+			"desc": "Losowy przedmiot zyskuje wyższą rzadkość i bonus do statystyk",
+		})
 	out.shuffle()
 	return out
 
@@ -412,7 +597,7 @@ func _roll_reward_choices(cleared_map: int) -> Array[Dictionary]:
 func _on_map_cleared(cleared_map: int, _healed: int, _earned_shards: int) -> void:
 	inventory_system.reset_sweep_cycle()
 	var unlocked: Array[Vector2i] = inventory_system.unlock_next_cells(2)
-	intermission_title.text = "POZIOM %d UKOŃCZONY" % cleared_map
+	intermission_title.text = "POLANA %d OCZYSZCZONA" % cleared_map
 	intermission_sub.text = "+%d pola plecaka" % unlocked.size() if not unlocked.is_empty() else "Plecak w pełni odblokowany"
 
 	_reward_choices = _roll_reward_choices(cleared_map)
@@ -423,7 +608,15 @@ func _on_map_cleared(cleared_map: int, _healed: int, _earned_shards: int) -> voi
 			var c: Dictionary = _reward_choices[i]
 			var r_kind: String = str(c.get("reward_kind", "skill"))
 			var kind_lbl: Label = card["kind"] as Label
-			if r_kind == "gear":
+			if r_kind == "upgrade":
+				var accent_up := PENCIL_UPGRADE
+				card["accent"] = accent_up
+				kind_lbl.text = "ULEPSZENIE"
+				kind_lbl.add_theme_color_override("font_color", accent_up)
+				(card["glyph"] as SkillGlyphView).setup_gear(ItemData.SlotType.WHETSTONE, accent_up)
+				(card["name"] as Label).text = str(c.get("name", "Ulepsz przedmiot"))
+				(card["desc"] as Label).text = str(c.get("desc", ""))
+			elif r_kind == "gear":
 				var gear: ItemData = c.get("gear", null) as ItemData
 				var r_col: Color = ItemGlyphs.get_rarity_color(gear.rarity) if gear != null else Color(0.92, 0.76, 0.34, 1.0)
 				card["accent"] = r_col
@@ -440,7 +633,7 @@ func _on_map_cleared(cleared_map: int, _healed: int, _earned_shards: int) -> voi
 					(card["desc"] as Label).text = "\n".join(lines)
 			else:
 				var is_active: bool = str(c.get("kind", "passive")) == "active"
-				var accent: Color = Color(0.95, 0.79, 0.30, 1.0) if is_active else Color(0.30, 0.64, 1.0, 1.0)
+				var accent: Color = PENCIL_ACTIVE if is_active else PENCIL_PASSIVE
 				card["accent"] = accent
 				kind_lbl.text = "AKTYWNA" if is_active else "PASYWNA"
 				kind_lbl.add_theme_color_override("font_color", accent)
@@ -466,7 +659,11 @@ func _choose_reward(idx: int) -> void:
 	var choice: Dictionary = _reward_choices[idx]
 	var r_kind: String = str(choice.get("reward_kind", "skill"))
 	var heal_amt: float = 3.0
-	if r_kind == "gear":
+	if r_kind == "upgrade":
+		var upgraded: ItemData = inventory_system.upgrade_random_placed_item()
+		if upgraded != null and arena != null:
+			arena.show_banner_text("ULEPSZONO: %s!" % upgraded.display_name.to_upper(), PENCIL_UPGRADE, 20)
+	elif r_kind == "gear":
 		var gear: ItemData = choice.get("gear", null) as ItemData
 		if gear == null:
 			return
@@ -497,7 +694,7 @@ func _on_game_over(final_score: int, final_map: int) -> void:
 	if tooltip != null:
 		tooltip.hide_tooltip()
 	SaveManager.clear_save()
-	game_over_stats.text = "Poziom: %d   •   Wynik: %d" % [final_map, final_score]
+	game_over_stats.text = "Polana: %d   •   Wynik: %d" % [final_map, final_score]
 	game_over_overlay.visible = true
 
 

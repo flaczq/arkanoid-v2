@@ -4,23 +4,29 @@ extends Node2D
 signal shoot_requested(origin: Vector2, dir: Vector2, dmg: float)
 signal boss_hp_changed(current_hp: float, max_hp: float)
 
-enum Archetype { GARGOYLE_TURRET, RAMPART_SENTINEL, CATHEDRAL_BOSS }
+enum Archetype { FOX, BADGER, BOAR_BOSS }
 
-const EDGE_COLOR: Color = Color(0.10, 0.11, 0.14, 0.85)
-const CRIMSON: Color = Color(0.86, 0.18, 0.26, 1.0)
-const GOLD: Color = Color(0.88, 0.70, 0.30, 1.0)
+const EDGE_COLOR: Color = Color(0.173, 0.118, 0.086, 1.0) # #2C1E16 warm cartoon ink outline
+const CRIMSON: Color = Color(0.859, 0.267, 0.275, 1.0) # #DB4446 warm coral-red
+const GOLD: Color = Color(0.922, 0.643, 0.125, 1.0) # #EBA420 warm sunny gold
 
-var archetype: Archetype = Archetype.GARGOYLE_TURRET
-var radius: float = 26.0
-var max_hp: float = 4.0
-var hp: float = 4.0
-var move_speed: float = 78.0
+var archetype: Archetype = Archetype.FOX
+var display_name: String = "DZIKI LIS"
+var level: int = 1
+var radius: float = 28.0
+var encounter_radius: float = 86.0
+var max_hp: float = 10.0
+var hp: float = 10.0
+var block_hp: float = 0.0
+var move_speed: float = 34.0
 var contact_damage: float = 1.0
 var projectile_damage: float = 1.0
-var score_value: int = 240
+var battle_attack_interval: float = 2.5
+var battle_damage: float = 2.0
+var score_value: int = 250
 
-var patrol_min_x: float = 90.0
-var patrol_max_x: float = 770.0
+var patrol_min_x: float = 165.0
+var patrol_max_x: float = 695.0
 var fire_rate_mult: float = 1.0
 var is_marked: bool = false
 var gentle_mode: bool = false
@@ -33,46 +39,84 @@ var _telegraph: float = 0.0
 var _boss_pattern: int = 0
 var _flash_timer: float = 0.0
 var _recoil: Vector2 = Vector2.ZERO
-var _facing: Vector2 = Vector2.DOWN
+var _facing: Vector2 = Vector2.LEFT
 var _rot_t: float = 0.0
+var _home_pos: Vector2 = Vector2.ZERO
+var _wander_dir: Vector2 = Vector2.RIGHT
+var _wander_timer: float = 0.0
+var _anim_t: float = 0.0
+
+
+func set_home_pos(pos: Vector2) -> void:
+	position = pos
+	_home_pos = pos
 
 
 func setup(p_type: Archetype, wave_num: int, p_gentle: bool = false) -> void:
 	archetype = p_type
 	gentle_mode = p_gentle
-	var bonus_hp: int = int(maxi(0, wave_num - 1) / 2)
+	level = wave_num
 	match archetype:
-		Archetype.GARGOYLE_TURRET:
-			radius = 26.0
-			max_hp = 4.0 if gentle_mode else float(mini(8, 4 + bonus_hp))
-			move_speed = 0.0
+		Archetype.FOX:
+			display_name = "DZIKI LIS"
+			radius = 28.0
+			encounter_radius = 86.0
+			max_hp = 10.0 + float(wave_num - 1) * 4.0
+			battle_attack_interval = 2.3
+			battle_damage = 2.0
+			move_speed = 34.0
 			contact_damage = 1.0
 			projectile_damage = 1.0
 			_shoot_cd = 3.4 if gentle_mode else randf_range(2.8, 3.6)
-			score_value = 260 * wave_num
-		Archetype.RAMPART_SENTINEL:
-			radius = 26.0
-			max_hp = float(mini(9, 5 + bonus_hp))
-			move_speed = 78.0 + float(wave_num - 1) * 4.0
+			score_value = 250 * wave_num
+		Archetype.BADGER:
+			display_name = "LEŚNY BORSUK"
+			radius = 30.0
+			encounter_radius = 88.0
+			max_hp = 14.0 + float(wave_num - 1) * 5.0
+			battle_attack_interval = 2.9
+			battle_damage = 3.0
+			move_speed = 26.0
 			contact_damage = 1.0
 			projectile_damage = 1.0
 			_shoot_cd = randf_range(2.8, 3.8)
 			_patrol_dir = 1.0 if randf() < 0.5 else -1.0
-			score_value = 300 * wave_num
-		Archetype.CATHEDRAL_BOSS:
-			radius = 48.0
-			max_hp = float(12 + maxi(0, wave_num - 1) * 5)
-			move_speed = 56.0
+			score_value = 320 * wave_num
+		Archetype.BOAR_BOSS:
+			display_name = "BOSS: DZIKI KNUR"
+			radius = 40.0
+			encounter_radius = 104.0
+			max_hp = 22.0 + float(wave_num - 1) * 8.0
+			battle_attack_interval = 2.7
+			battle_damage = float(3 + int((wave_num - 1) / 2))
+			move_speed = 24.0
 			contact_damage = 2.0
 			projectile_damage = 1.0
 			_shoot_cd = 2.8
 			patrol_min_x = 180.0
 			patrol_max_x = 680.0
-			score_value = 1200 * wave_num
+			score_value = 1000 * wave_num
 	hp = max_hp
-	if archetype == Archetype.CATHEDRAL_BOSS:
+	block_hp = 0.0
+	if archetype == Archetype.BOAR_BOSS:
 		boss_hp_changed.emit(hp, max_hp)
 	queue_redraw()
+
+
+func get_intent_for_turn(turn_num: int) -> Dictionary:
+	match archetype:
+		Archetype.FOX:
+			if turn_num % 3 == 0:
+				return {"label": "Skok Lisa", "damage": battle_damage + 1.0, "block": 0.0}
+			return {"label": "Szybkie Ugryzienie", "damage": battle_damage, "block": 0.0}
+		Archetype.BADGER:
+			if turn_num % 2 == 0:
+				return {"label": "Twardy Cios", "damage": battle_damage, "block": 0.0}
+			return {"label": "Obrona + Pazur", "damage": maxf(1.0, battle_damage - 1.0), "block": 3.0}
+		_:
+			if turn_num % 2 == 0:
+				return {"label": "Szarża Knura!", "damage": battle_damage + 2.0, "block": 0.0}
+			return {"label": "Taran", "damage": battle_damage, "block": 2.0}
 
 
 func apply_mark(duration: float = 5.5) -> void:
@@ -87,18 +131,64 @@ func take_damage(amount: float, knock_dir: Vector2) -> bool:
 		final_dmg *= 1.5
 		is_marked = false
 		_mark_timer = 0.0
+	var absorbed: float = minf(block_hp, final_dmg)
+	block_hp -= absorbed
+	final_dmg -= absorbed
 	hp -= final_dmg
 	_flash_timer = 0.10
-	if archetype != Archetype.GARGOYLE_TURRET:
+	if archetype != Archetype.FOX:
 		_recoil = Vector2(knock_dir.x, 0.0).normalized() * 10.0
-	if archetype == Archetype.CATHEDRAL_BOSS:
+	if archetype == Archetype.BOAR_BOSS:
 		boss_hp_changed.emit(maxf(0.0, hp), max_hp)
 	queue_redraw()
 	return hp <= 0.0
 
 
+func step_overworld(delta: float, home_bounds: Rect2) -> void:
+	_rot_t += delta * 1.15
+	_anim_t += delta * 4.2
+	if is_marked:
+		_mark_timer -= delta
+		if _mark_timer <= 0.0:
+			is_marked = false
+	if _flash_timer > 0.0:
+		_flash_timer = maxf(0.0, _flash_timer - delta)
+	if _recoil.length_squared() > 0.2:
+		position += _recoil * delta * 8.0
+		_recoil = _recoil.lerp(Vector2.ZERO, clampf(delta * 12.0, 0.0, 1.0))
+
+	if _home_pos == Vector2.ZERO:
+		_home_pos = position
+
+	_wander_timer -= delta
+	if _wander_timer <= 0.0:
+		_wander_timer = randf_range(1.6, 3.0)
+		var to_home: Vector2 = _home_pos - position
+		if to_home.length() > 16.0:
+			_wander_dir = (to_home.normalized() + Vector2(randf_range(-0.35, 0.35), randf_range(-0.35, 0.35))).normalized()
+		else:
+			_wander_dir = Vector2.from_angle(randf_range(0.0, TAU))
+
+	var pace_spd: float = 14.0
+	var next_pos: Vector2 = position + _wander_dir * pace_spd * delta
+	if next_pos.distance_to(_home_pos) > 20.0:
+		_wander_dir = (_home_pos - position).normalized()
+		next_pos = position + _wander_dir * pace_spd * delta
+
+	if home_bounds.has_area():
+		var pad: float = radius + 4.0
+		next_pos.x = clampf(next_pos.x, home_bounds.position.x + pad, home_bounds.end.x - pad)
+		next_pos.y = clampf(next_pos.y, home_bounds.position.y + pad, home_bounds.end.y - pad)
+
+	position = next_pos
+	if _wander_dir.length_squared() > 0.01:
+		_facing = _wander_dir
+	queue_redraw()
+
+
 func step_enemy(delta: float, hero_pos: Vector2, is_active: bool = true) -> void:
 	_rot_t += delta * 1.15
+	_anim_t += delta * 4.2
 	if is_marked:
 		_mark_timer -= delta
 		if _mark_timer <= 0.0:
@@ -118,9 +208,9 @@ func step_enemy(delta: float, hero_pos: Vector2, is_active: bool = true) -> void
 	_facing = dir
 
 	match archetype:
-		Archetype.GARGOYLE_TURRET:
+		Archetype.FOX:
 			_step_ranged_attack(delta, dir, false, false)
-		Archetype.RAMPART_SENTINEL:
+		Archetype.BADGER:
 			position.x += _patrol_dir * move_speed * delta
 			if position.x >= patrol_max_x:
 				position.x = patrol_max_x
@@ -129,7 +219,7 @@ func step_enemy(delta: float, hero_pos: Vector2, is_active: bool = true) -> void
 				position.x = patrol_min_x
 				_patrol_dir = 1.0
 			_step_ranged_attack(delta, dir, false, false)
-		Archetype.CATHEDRAL_BOSS:
+		Archetype.BOAR_BOSS:
 			position.x += _patrol_dir * move_speed * delta
 			if position.x >= patrol_max_x:
 				position.x = patrol_max_x
@@ -168,100 +258,362 @@ func _step_ranged_attack(delta: float, dir: Vector2, is_boss: bool, _unused: boo
 		_telegraph = tel_dur
 
 
-func _draw() -> void:
-	var threat_col := Color(0.92, 0.30, 0.36, 1.0)
-	var stone_dark := Color(0.18, 0.17, 0.22, 1.0)
-	var stone_mid := Color(0.28, 0.28, 0.36, 1.0)
-	var brass_edge := Color(0.68, 0.54, 0.30, 0.90)
-	var tel_dur: float = 0.80 if archetype == Archetype.CATHEDRAL_BOSS else 0.62
-	var r: float = radius
-	var aim_vec: Vector2 = _facing.normalized() if _facing.length_squared() > 0.01 else Vector2.DOWN
-	var aim_perp := Vector2(-aim_vec.y, aim_vec.x)
+static func draw_animal_sprite(
+	canvas: CanvasItem,
+	p_type: Archetype,
+	center: Vector2,
+	scale_f: float,
+	facing_left: bool = true,
+	is_hit: bool = false,
+	anim_t: float = 0.0,
+	telegraph_prog: float = 0.0
+) -> void:
+	var sx: float = scale_f if facing_left else -scale_f
+	var sy: float = scale_f
+	var outline := EDGE_COLOR # #2C1E16
+	var bob_y: float = sin(anim_t) * 2.0
+	var paw_bob: float = sin(anim_t * 1.3) * 2.8
+	var lw: float = maxf(1.6, 2.4 * scale_f)
 
-	# Warm tabletop cast shadow & sculpted miniature base
-	draw_circle(Vector2(0.0, 6.0), r * 0.98, Color(0.03, 0.025, 0.02, 0.48))
-	draw_circle(Vector2(0.0, 2.0), r * 0.92, Color(0.14, 0.13, 0.16, 0.85))
-	draw_arc(Vector2(0.0, 2.0), r * 0.92, 0.0, TAU, 24, Color(brass_edge.r, brass_edge.g, brass_edge.b, 0.45), 1.2)
+	var pt := func(x: float, y: float) -> Vector2:
+		return center + Vector2(x * sx, (y + bob_y) * sy)
 
-	# Crisp rune telegraph ring
-	if _telegraph > 0.0:
-		var prog: float = 1.0 - clampf(_telegraph / tel_dur, 0.0, 1.0)
-		var ring_r: float = r + 13.0 - prog * 6.0
-		draw_arc(Vector2.ZERO, ring_r, 0.0, TAU, 28, Color(threat_col.r, threat_col.g, threat_col.b, 0.82), 2.0)
-		for k in 4:
-			var ang: float = float(k) * (TAU * 0.25) + prog * 1.2
-			var p_in: Vector2 = Vector2.from_angle(ang) * (ring_r - 3.0)
-			var p_out: Vector2 = Vector2.from_angle(ang) * (ring_r + 3.0)
-			draw_line(p_in, p_out, Color(1.0, 0.82, 0.35, 0.82), 1.4)
+	if telegraph_prog > 0.0:
+		var warn_r: float = (34.0 + telegraph_prog * 22.0) * sy
+		var warn_a: float = clampf(0.95 - telegraph_prog * 0.35, 0.25, 0.95)
+		canvas.draw_arc(center, warn_r, 0.0, TAU, 32, Color(CRIMSON.r, CRIMSON.g, CRIMSON.b, warn_a), 3.0 * sy)
+		canvas.draw_arc(center, warn_r - 5.0 * sy, 0.0, TAU, 28, Color(GOLD.r, GOLD.g, GOLD.b, warn_a * 0.65), 1.6 * sy)
 
-	var is_hit: bool = _flash_timer > 0.0
-	var fill_col: Color = Color.WHITE if is_hit else stone_dark
+	if p_type == Archetype.FOX:
+		var fur := Color(1.0, 0.97, 0.92, 1.0) if is_hit else Color(0.925, 0.435, 0.149, 1.0) # #EC6F26
+		var fur_dark := Color(0.94, 0.88, 0.80, 1.0) if is_hit else Color(0.75, 0.30, 0.09, 1.0)
+		var cream := Color(1.0, 0.99, 0.96, 1.0) if is_hit else Color(1.0, 0.976, 0.922, 1.0) # #FFF9EB
+		var amber_eye := Color(1.0, 0.82, 0.34, 1.0)
 
-	if archetype == Archetype.GARGOYLE_TURRET:
-		# Sculpted stone & brass pedestal + 4 angular stone fins + glowing crimson core eye
-		var ped_rect := Rect2(-r * 0.64, -r * 0.64, r * 1.28, r * 1.28)
-		draw_rect(ped_rect, stone_mid if not is_hit else Color.WHITE, true)
-		draw_rect(ped_rect, EDGE_COLOR, false, 1.2)
-		var fins: Array[PackedVector2Array] = [
-			PackedVector2Array([Vector2(0.0, -r - 2.0), Vector2(5.5, -r * 0.45), Vector2(-5.5, -r * 0.45)]),
-			PackedVector2Array([Vector2(r + 2.0, 0.0), Vector2(r * 0.45, 5.5), Vector2(r * 0.45, -5.5)]),
-			PackedVector2Array([Vector2(0.0, r + 2.0), Vector2(5.5, r * 0.45), Vector2(-5.5, r * 0.45)]),
-			PackedVector2Array([Vector2(-r - 2.0, 0.0), Vector2(-r * 0.45, 5.5), Vector2(-r * 0.45, -5.5)]),
-		]
-		for fin: PackedVector2Array in fins:
-			draw_colored_polygon(fin, fill_col)
-			var fin_out := fin.duplicate()
-			fin_out.append(fin[0])
-			draw_polyline(fin_out, brass_edge, 1.2, true)
-		var eye_pos: Vector2 = aim_vec * (r * 0.25)
-		draw_circle(eye_pos, 5.6, threat_col)
-		draw_arc(eye_pos, 5.6, 0.0, TAU, 16, EDGE_COLOR, 1.2)
-		draw_circle(eye_pos, 2.2, Color(1.0, 0.84, 0.78, 0.95))
-	elif archetype == Archetype.RAMPART_SENTINEL:
-		# Tabletop iron & brass sentinel knight with crimson visor slit, pauldrons, forward lance
-		draw_circle(Vector2(-r * 0.66, -2.0), 5.8, stone_mid if not is_hit else Color.WHITE)
-		draw_arc(Vector2(-r * 0.66, -2.0), 5.8, 0.0, TAU, 14, EDGE_COLOR, 1.2)
-		draw_circle(Vector2(r * 0.66, -2.0), 5.8, stone_mid if not is_hit else Color.WHITE)
-		draw_arc(Vector2(r * 0.66, -2.0), 5.8, 0.0, TAU, 14, EDGE_COLOR, 1.2)
-		var lance_base: Vector2 = aim_perp * (r * 0.55) + aim_vec * 2.0
-		var lance_tip: Vector2 = lance_base + aim_vec * (r + 8.0)
-		draw_line(lance_base - aim_vec * 3.0, lance_tip, EDGE_COLOR, 3.2)
-		draw_line(lance_base, lance_tip - aim_vec * 1.5, threat_col, 2.0)
-		var inner_hex := PackedVector2Array([
-			Vector2(0.0, -r * 0.85),
-			Vector2(r * 0.68, -r * 0.30),
-			Vector2(r * 0.54, r * 0.74),
-			Vector2(-r * 0.54, r * 0.74),
-			Vector2(-r * 0.68, -r * 0.30),
+		# Giant puffy white-tipped tail
+		var tail_sway: float = sin(anim_t * 1.15) * 3.8
+		var tail_poly := PackedVector2Array([
+			pt.call(8.0, 5.0),
+			pt.call(19.0, -10.0 + tail_sway),
+			pt.call(32.0, -13.0 + tail_sway),
+			pt.call(37.0, -3.0 + tail_sway),
+			pt.call(31.0, 10.0 + tail_sway * 0.5),
+			pt.call(14.0, 13.0),
 		])
-		draw_colored_polygon(inner_hex, fill_col)
-		var out_hex := inner_hex.duplicate()
-		out_hex.append(inner_hex[0])
-		draw_polyline(out_hex, brass_edge, 1.2, true)
-		var visor_c: Vector2 = aim_vec * (r * 0.22) + Vector2(0.0, -3.0)
-		draw_line(visor_c - Vector2(6.5, 1.5), visor_c + Vector2(0.0, 1.2), threat_col, 2.2)
-		draw_line(visor_c + Vector2(0.0, 1.2), visor_c + Vector2(6.5, -1.5), threat_col, 2.2)
-	else:
-		# CATHEDRAL_BOSS: Multi-layered iron & brass Reliquary Guardian
-		for k in 4:
-			var a0: float = _rot_t + float(k) * (TAU * 0.25)
-			draw_arc(Vector2.ZERO, r + 6.0, a0, a0 + 0.95, 10, Color(threat_col.r, threat_col.g, threat_col.b, 0.72), 2.6)
-			draw_arc(Vector2.ZERO, r + 9.5, -a0 * 0.7, -a0 * 0.7 + 0.65, 8, Color(brass_edge.r, brass_edge.g, brass_edge.b, 0.55), 1.4)
-		draw_circle(Vector2.ZERO, r - 0.5, fill_col)
-		draw_arc(Vector2.ZERO, r - 0.5, 0.0, TAU, 32, EDGE_COLOR, 1.2)
-		draw_arc(Vector2.ZERO, r - 2.0, 0.0, TAU, 32, threat_col, 2.2)
-		draw_arc(Vector2.ZERO, r * 0.65, 0.0, TAU, 24, brass_edge, 1.4)
-		var core_pos: Vector2 = aim_vec * (r * 0.22)
-		draw_colored_polygon(PackedVector2Array([
-			core_pos + Vector2(0.0, -9.0),
-			core_pos + Vector2(9.0, 0.0),
-			core_pos + Vector2(0.0, 9.0),
-			core_pos + Vector2(-9.0, 0.0),
-		]), threat_col)
-		draw_circle(core_pos, 3.5, Color(1.0, 0.85, 0.72, 0.95))
+		canvas.draw_colored_polygon(tail_poly, fur)
+		var tail_tip := PackedVector2Array([
+			pt.call(24.0, -11.5 + tail_sway),
+			pt.call(32.0, -13.0 + tail_sway),
+			pt.call(37.0, -3.0 + tail_sway),
+			pt.call(31.0, 10.0 + tail_sway * 0.5),
+			pt.call(23.5, 4.0 + tail_sway * 0.5),
+			pt.call(26.5, -2.5 + tail_sway * 0.7),
+		])
+		canvas.draw_colored_polygon(tail_tip, cream)
+		var tail_out := tail_poly.duplicate()
+		tail_out.append(tail_poly[0])
+		canvas.draw_polyline(tail_out, outline, lw, true)
 
-	if archetype != Archetype.CATHEDRAL_BOSS and hp < max_hp:
+		# Cute paws
+		for px_off: float in [-8.0, 7.0]:
+			var p_y: float = 16.5 + (paw_bob if px_off < 0.0 else -paw_bob)
+			var paw_p: Vector2 = center + Vector2(px_off * sx, p_y * sy)
+			canvas.draw_circle(paw_p, 4.2 * sy, outline)
+			canvas.draw_circle(paw_p, 2.2 * sy, fur_dark)
+
+		# Plump cartoon fox body
+		var body_poly := PackedVector2Array([
+			pt.call(-13.0, 2.0),
+			pt.call(-6.0, -8.5),
+			pt.call(11.0, -7.0),
+			pt.call(17.0, 4.0),
+			pt.call(12.0, 15.0),
+			pt.call(-10.0, 15.0),
+		])
+		canvas.draw_colored_polygon(body_poly, fur)
+		var chest_poly := PackedVector2Array([
+			pt.call(-12.0, 3.0),
+			pt.call(-4.0, -3.0),
+			pt.call(2.0, 13.0),
+			pt.call(-9.0, 14.0),
+		])
+		canvas.draw_colored_polygon(chest_poly, cream)
+		var body_out := body_poly.duplicate()
+		body_out.append(body_poly[0])
+		canvas.draw_polyline(body_out, outline, lw, true)
+
+		# Oversized fluffy back ear with cream inside
+		var ear_back := PackedVector2Array([pt.call(-2.0, -14.0), pt.call(3.0, -32.0), pt.call(10.0, -14.0)])
+		canvas.draw_colored_polygon(ear_back, fur_dark)
+		canvas.draw_colored_polygon(PackedVector2Array([pt.call(0.5, -17.0), pt.call(3.2, -27.0), pt.call(7.2, -16.5)]), cream)
+		var eb_out := ear_back.duplicate()
+		eb_out.append(ear_back[0])
+		canvas.draw_polyline(eb_out, outline, lw * 0.95, true)
+
+		# Big round cartoon head
+		var head_c: Vector2 = pt.call(-8.0, -10.5)
+		canvas.draw_circle(head_c, 13.0 * sy, fur)
+		canvas.draw_arc(head_c, 13.0 * sy, 0.0, TAU, 26, outline, lw)
+
+		# Oversized fluffy front ear with cream inside
+		var ear_front := PackedVector2Array([pt.call(-13.5, -15.5), pt.call(-8.5, -34.0), pt.call(-1.0, -15.5)])
+		canvas.draw_colored_polygon(ear_front, fur)
+		canvas.draw_colored_polygon(PackedVector2Array([pt.call(-10.5, -18.5), pt.call(-8.2, -28.5), pt.call(-3.8, -18.0)]), cream)
+		var ef_out := ear_front.duplicate()
+		ef_out.append(ear_front[0])
+		canvas.draw_polyline(ef_out, outline, lw * 0.95, true)
+
+		# Cream muzzle + cute black button nose + cheeky smile
+		var muzzle := PackedVector2Array([
+			pt.call(-12.0, -10.5),
+			pt.call(-26.0, -6.5),
+			pt.call(-14.0, -0.5),
+			pt.call(-8.0, -3.5),
+		])
+		canvas.draw_colored_polygon(muzzle, cream)
+		var muz_out := muzzle.duplicate()
+		muz_out.append(muzzle[0])
+		canvas.draw_polyline(muz_out, outline, lw * 0.9, true)
+		canvas.draw_circle(pt.call(-25.5, -6.8), 3.0 * sy, outline)
+		canvas.draw_circle(pt.call(-26.3, -7.6), 0.9 * sy, Color(1.0, 1.0, 1.0, 0.75))
+		canvas.draw_arc(pt.call(-17.5, -4.5), 3.6 * sy, 0.15, 2.2, 8, outline, 1.8 * sy)
+
+		# TWO HUGE sly white-amber cartoon eyes with shiny pupils & mischievous brows
+		var far_eye: Vector2 = pt.call(-14.8, -14.0)
+		var near_eye: Vector2 = pt.call(-6.8, -13.0)
+		for idx in 2:
+			var ec: Vector2 = far_eye if idx == 0 else near_eye
+			var er: float = (4.2 if idx == 0 else 5.0) * sy
+			canvas.draw_circle(ec, er, Color(1.0, 0.98, 0.92, 1.0))
+			canvas.draw_circle(ec, er * 0.78, amber_eye)
+			canvas.draw_arc(ec, er, 0.0, TAU, 20, outline, lw * 0.88)
+			var pc: Vector2 = ec + Vector2(-1.2 * sx, 0.2 * sy)
+			canvas.draw_circle(pc, er * 0.45, outline)
+			canvas.draw_circle(pc + Vector2(0.7 * sx, -0.9 * sy), er * 0.22, Color(1.0, 1.0, 1.0, 1.0))
+		# Mischievous brows
+		canvas.draw_line(pt.call(-18.5, -18.5), pt.call(-12.0, -16.8), outline, 2.2 * sy)
+		canvas.draw_line(pt.call(-10.5, -17.0), pt.call(-2.5, -19.5), outline, 2.3 * sy)
+
+	elif p_type == Archetype.BADGER:
+		var slate := Color(0.98, 0.96, 0.90, 1.0) if is_hit else Color(0.290, 0.325, 0.369, 1.0) # #4A535E
+		var slate_mid := Color(0.92, 0.90, 0.84, 1.0) if is_hit else Color(0.42, 0.46, 0.51, 1.0)
+		var charcoal := Color(0.16, 0.17, 0.20, 1.0)
+		var cream := Color(1.0, 0.99, 0.96, 1.0) if is_hit else Color(1.0, 0.976, 0.922, 1.0)
+
+		# Plump round cartoon body
+		var body_poly := PackedVector2Array([
+			pt.call(-18.0, 3.0),
+			pt.call(-12.0, -13.0),
+			pt.call(10.0, -14.0),
+			pt.call(22.0, -2.0),
+			pt.call(19.0, 15.0),
+			pt.call(-15.0, 16.0),
+		])
+		canvas.draw_colored_polygon(body_poly, slate)
+		var back_poly := PackedVector2Array([
+			pt.call(-7.0, -11.5),
+			pt.call(9.0, -12.5),
+			pt.call(18.0, -2.0),
+			pt.call(-3.0, 0.0),
+		])
+		canvas.draw_colored_polygon(back_poly, slate_mid)
+		var body_out := body_poly.duplicate()
+		body_out.append(body_poly[0])
+		canvas.draw_polyline(body_out, outline, lw, true)
+
+		# Cute big stubby digging paws
+		for lx: float in [-11.0, 10.0]:
+			var ly: float = 16.5 + (paw_bob if lx < 0.0 else -paw_bob)
+			var paw: Vector2 = center + Vector2(lx * sx, ly * sy)
+			canvas.draw_circle(paw, 5.4 * sy, charcoal)
+			canvas.draw_arc(paw, 5.4 * sy, 0.0, TAU, 14, outline, lw * 0.9)
+			for ci in 3:
+				var cy: float = float(ci - 1) * 2.4
+				canvas.draw_line(paw + Vector2(-3.5 * sx, cy * sy), paw + Vector2(-8.2 * sx, (cy + 1.0) * sy), cream, 2.0 * sy)
+
+		# Big round cartoon head with bold cream & dark-charcoal face stripes
+		var head_c: Vector2 = pt.call(-12.0, -3.5)
+		canvas.draw_circle(head_c, 13.5 * sy, cream)
+		canvas.draw_arc(head_c, 13.5 * sy, 0.0, TAU, 26, outline, lw)
+		# Dark-charcoal badger face stripe
+		var stripe := PackedVector2Array([
+			pt.call(-22.5, -7.5),
+			pt.call(-6.0, -14.5),
+			pt.call(-2.5, -5.5),
+			pt.call(-19.5, 0.5),
+		])
+		canvas.draw_colored_polygon(stripe, charcoal)
+		# Cute stubby ear
+		canvas.draw_circle(pt.call(-4.5, -14.5), 4.2 * sy, charcoal)
+		canvas.draw_arc(pt.call(-4.5, -14.5), 4.2 * sy, 0.0, TAU, 12, outline, lw * 0.85)
+		# Snout
+		canvas.draw_circle(pt.call(-24.5, -2.5), 3.4 * sy, outline)
+		canvas.draw_circle(pt.call(-25.3, -3.3), 1.0 * sy, Color(1.0, 1.0, 1.0, 0.7))
+
+		# TWO HUGE grumpy cartoon white eyes under thick furrowed brows
+		var far_eye: Vector2 = pt.call(-18.0, -7.0)
+		var near_eye: Vector2 = pt.call(-9.8, -6.5)
+		for idx in 2:
+			var ec: Vector2 = far_eye if idx == 0 else near_eye
+			var er: float = (4.3 if idx == 0 else 5.0) * sy
+			canvas.draw_circle(ec, er, Color(1.0, 1.0, 1.0, 1.0))
+			canvas.draw_arc(ec, er, 0.0, TAU, 20, outline, lw * 0.9)
+			var pc: Vector2 = ec + Vector2(-1.1 * sx, 0.3 * sy)
+			canvas.draw_circle(pc, er * 0.44, outline)
+			canvas.draw_circle(pc + Vector2(0.7 * sx, -0.8 * sy), er * 0.22, Color(1.0, 1.0, 1.0, 1.0))
+		# Thick furrowed grumpy brows
+		canvas.draw_line(pt.call(-22.0, -11.8), pt.call(-14.5, -9.8), outline, 2.8 * sy)
+		canvas.draw_line(pt.call(-13.5, -10.0), pt.call(-5.5, -12.2), outline, 2.8 * sy)
+
+	else:
+		# BOAR_BOSS
+		var umber := Color(0.98, 0.96, 0.90, 1.0) if is_hit else Color(0.490, 0.306, 0.220, 1.0) # #7D4E38
+		var umber_dark := Color(0.90, 0.88, 0.82, 1.0) if is_hit else Color(0.32, 0.19, 0.13, 1.0)
+		var snout_pink := Color(0.96, 0.62, 0.64, 1.0)
+		var tusk_white := Color(1.0, 0.98, 0.92, 1.0)
+
+		# Sunny golden boss aura
+		canvas.draw_circle(center + Vector2(0.0, 2.0 * sy), 40.0 * sy, Color(GOLD.r, GOLD.g, GOLD.b, 0.12))
+		canvas.draw_arc(center + Vector2(0.0, 2.0 * sy), 40.0 * sy, 0.0, TAU, 36, Color(GOLD.r, GOLD.g, GOLD.b, 0.82), 2.8 * sy)
+
+		# Wild spiky mane
+		var mane_poly := PackedVector2Array([
+			pt.call(-19.0, -14.0),
+			pt.call(-14.0, -31.0),
+			pt.call(-5.0, -24.0),
+			pt.call(1.0, -34.0),
+			pt.call(8.0, -24.0),
+			pt.call(17.0, -29.0),
+			pt.call(22.0, -13.0),
+		])
+		canvas.draw_colored_polygon(mane_poly, umber_dark)
+		var mane_out := mane_poly.duplicate()
+		mane_out.append(mane_poly[0])
+		canvas.draw_polyline(mane_out, outline, lw, true)
+
+		# Sunny golden crown on top of boar
+		var crown_poly := PackedVector2Array([
+			pt.call(-8.0, -27.0),
+			pt.call(-10.0, -38.0),
+			pt.call(-4.0, -33.0),
+			pt.call(0.0, -40.0),
+			pt.call(4.0, -33.0),
+			pt.call(10.0, -38.0),
+			pt.call(8.0, -27.0),
+		])
+		canvas.draw_colored_polygon(crown_poly, GOLD)
+		var crown_out := crown_poly.duplicate()
+		crown_out.append(crown_poly[0])
+		canvas.draw_polyline(crown_out, outline, lw * 0.85, true)
+
+		# Chonky hooves
+		for hx: float in [-14.0, 12.0]:
+			var hy: float = 22.0 + (paw_bob if hx < 0.0 else -paw_bob)
+			var hoof: Vector2 = center + Vector2(hx * sx, hy * sy)
+			canvas.draw_circle(hoof, 5.6 * sy, umber_dark)
+			canvas.draw_arc(hoof, 5.6 * sy, 0.0, TAU, 14, outline, lw * 0.9)
+
+		# Big chonky cartoon boar body
+		var body_poly := PackedVector2Array([
+			pt.call(-25.0, 0.0),
+			pt.call(-19.0, -18.0),
+			pt.call(7.0, -19.0),
+			pt.call(27.0, -6.0),
+			pt.call(28.0, 15.0),
+			pt.call(13.0, 22.0),
+			pt.call(-19.0, 20.0),
+		])
+		canvas.draw_colored_polygon(body_poly, umber)
+		var body_out := body_poly.duplicate()
+		body_out.append(body_poly[0])
+		canvas.draw_polyline(body_out, outline, lw * 1.1, true)
+
+		# Big round pink cartoon snout with nostrils
+		var snout_p: Vector2 = pt.call(-27.0, 4.5)
+		canvas.draw_circle(snout_p, 8.8 * sy, snout_pink)
+		canvas.draw_arc(snout_p, 8.8 * sy, 0.0, TAU, 20, outline, lw)
+		canvas.draw_circle(pt.call(-29.8, 3.0), 2.1 * sy, outline)
+		canvas.draw_circle(pt.call(-24.8, 5.2), 2.1 * sy, outline)
+
+		# Massive curved white tusks
+		var tusk_poly := PackedVector2Array([
+			pt.call(-24.0, 11.0),
+			pt.call(-37.0, 3.0),
+			pt.call(-33.5, -9.5),
+			pt.call(-29.0, 2.0),
+			pt.call(-20.0, 9.0),
+		])
+		canvas.draw_colored_polygon(tusk_poly, tusk_white)
+		var tusk_out := tusk_poly.duplicate()
+		tusk_out.append(tusk_poly[0])
+		canvas.draw_polyline(tusk_out, outline, lw * 0.95, true)
+
+		# TWO HUGE asymmetric bulging crazy cartoon eyes
+		var far_eye: Vector2 = pt.call(-20.5, -8.5)
+		var near_eye: Vector2 = pt.call(-10.5, -6.5)
+		# Far eye (extra large)
+		canvas.draw_circle(far_eye, 6.2 * sy, Color(1.0, 1.0, 1.0, 1.0))
+		canvas.draw_arc(far_eye, 6.2 * sy, 0.0, TAU, 22, outline, lw * 0.95)
+		canvas.draw_circle(far_eye + Vector2(-1.4 * sx, 0.8 * sy), 2.3 * sy, outline)
+		canvas.draw_circle(far_eye + Vector2(-0.5 * sx, -0.8 * sy), 1.1 * sy, Color(1.0, 1.0, 1.0, 1.0))
+		# Near eye (slightly smaller, offset crazy)
+		canvas.draw_circle(near_eye, 5.0 * sy, Color(1.0, 1.0, 1.0, 1.0))
+		canvas.draw_arc(near_eye, 5.0 * sy, 0.0, TAU, 20, outline, lw * 0.95)
+		canvas.draw_circle(near_eye + Vector2(-0.8 * sx, -1.0 * sy), 2.0 * sy, outline)
+		canvas.draw_circle(near_eye + Vector2(0.4 * sx, -1.8 * sy), 0.95 * sy, Color(1.0, 1.0, 1.0, 1.0))
+		# Wild tilted brow
+		canvas.draw_line(pt.call(-24.5, -14.5), pt.call(-7.0, -12.0), outline, 2.8 * sy)
+
+
+func _draw() -> void:
+	var is_boss: bool = archetype == Archetype.BOAR_BOSS
+	var ring_col: Color = GOLD if is_boss else CRIMSON
+
+	# Visible encounter territory circle styled for bright green grass
+	draw_circle(Vector2.ZERO, encounter_radius, Color(ring_col.r, ring_col.g, ring_col.b, 0.14))
+	draw_arc(Vector2.ZERO, encounter_radius, 0.0, TAU, 48, Color(ring_col.r, ring_col.g, ring_col.b, 0.78 if is_boss else 0.65), 3.0 if is_boss else 2.0)
+
+	# Soft sunlit grass drop shadow under animal
+	draw_circle(Vector2(2.0, 19.0), radius * 0.78, Color(0.12, 0.24, 0.10, 0.26))
+
+	var tel_dur: float = 0.80 if is_boss else 0.62
+	var tel_prog: float = 1.0 - clampf(_telegraph / tel_dur, 0.0, 1.0) if _telegraph > 0.0 else 0.0
+	draw_animal_sprite(
+		self,
+		archetype,
+		Vector2.ZERO,
+		1.0,
+		_facing.x <= 0.05,
+		_flash_timer > 0.0,
+		_anim_t,
+		tel_prog
+	)
+
+	# Clean cream-backed cartoon nameplate underneath
+	var tag_text: String = "LIS"
+	if archetype == Archetype.BADGER:
+		tag_text = "BORSUK"
+	elif archetype == Archetype.BOAR_BOSS:
+		tag_text = "KNUR BOSS"
+	var font: Font = ThemeDB.fallback_font
+	if font != null:
+		var fsize: int = 11
+		var text_sz: Vector2 = font.get_string_size(tag_text, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize)
+		var pill_w: float = maxf(46.0, text_sz.x + 14.0)
+		var pill_h: float = 18.0
+		var pill_y: float = radius + 6.0
+		var pill_rect := Rect2(-pill_w * 0.5, pill_y, pill_w, pill_h)
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(1.0, 0.976, 0.922, 0.95)
+		sb.border_color = GOLD if is_boss else EDGE_COLOR
+		sb.set_border_width_all(2)
+		sb.set_corner_radius_all(7)
+		draw_style_box(sb, pill_rect)
+		draw_string(font, Vector2(-pill_w * 0.5, pill_y + 13.0), tag_text, HORIZONTAL_ALIGNMENT_CENTER, pill_w, fsize, EDGE_COLOR)
+
+	if not is_boss and hp < max_hp:
 		var hp_ratio: float = clampf(hp / maxf(max_hp, 1.0), 0.0, 1.0)
-		var bar_w: float = r * 1.8
-		draw_rect(Rect2(-bar_w * 0.5, -r - 9.0, bar_w, 3.5), Color(0.05, 0.06, 0.09, 0.9), true)
-		draw_rect(Rect2(-bar_w * 0.5, -r - 9.0, bar_w * hp_ratio, 3.5), threat_col, true)
+		var bar_w: float = radius * 1.8
+		draw_rect(Rect2(-bar_w * 0.5, -radius - 10.0, bar_w, 5.5), Color(0.12, 0.10, 0.09, 0.92), true)
+		draw_rect(Rect2(-bar_w * 0.5, -radius - 10.0, bar_w * hp_ratio, 5.5), CRIMSON, true)
+		draw_rect(Rect2(-bar_w * 0.5, -radius - 10.0, bar_w, 5.5), EDGE_COLOR, false, 1.5)

@@ -2,7 +2,7 @@ class_name SaveManager
 extends RefCounted
 
 const SAVE_PATH: String = "user://arpgnoid_v2_save.json"
-const SAVE_VERSION: int = 8
+const SAVE_VERSION: int = 11
 
 
 static func save_game(map_num: int, score: int, hero_hp: float, inv: InventorySystem, art_style: String) -> void:

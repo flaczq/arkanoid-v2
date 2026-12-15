@@ -13,7 +13,7 @@ var _synergy_label: Label = null
 class _GlyphBox extends Control:
 	var slot_type: int = ItemData.SlotType.WEAPON
 	var rotation_steps: int = 0
-	var tint: Color = Color(0.94, 0.96, 0.98, 1.0)
+	var tint: Color = Color(0.910, 0.886, 0.824, 1.0)
 
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -43,7 +43,7 @@ class _ShapeBox extends Control:
 		queue_redraw()
 
 	func _draw() -> void:
-		ItemGlyphs.draw_mini_shape(self, grid_size, Vector2.ZERO, 6.0, 1.5, fill_col)
+		ItemGlyphs.draw_mini_shape(self, grid_size, Vector2.ZERO, 6.0, 1.5, fill_col, Color(0.173, 0.118, 0.086, 0.92))
 
 
 func _init() -> void:
@@ -56,14 +56,14 @@ func _init() -> void:
 	size = Vector2(296.0, 0.0)
 
 	var sb: StyleBoxFlat = CartoonThemeFactory.make_comic_box(
-		Color(0.082, 0.086, 0.112, 0.98),
-		Color(0.64, 0.52, 0.31, 0.96), # sculpted antique-brass outer border
+		CartoonThemeFactory.CARD_SURFACE,
+		CartoonThemeFactory.INK_COLOR,
 		2,
-		8
+		10
 	)
-	sb.shadow_color = Color(0.01, 0.01, 0.02, 0.58)
-	sb.shadow_size = 7
-	sb.shadow_offset = Vector2(2, 4)
+	sb.shadow_color = CartoonThemeFactory.SHADOW_COLOR
+	sb.shadow_size = 8
+	sb.shadow_offset = Vector2(3, 5)
 	sb.content_margin_left = 14
 	sb.content_margin_right = 14
 	sb.content_margin_top = 14
@@ -106,7 +106,7 @@ func _init() -> void:
 	_subtitle_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_subtitle_label.add_theme_font_override("font", CartoonThemeFactory.create_body_font())
 	_subtitle_label.add_theme_font_size_override("font_size", 12)
-	_subtitle_label.add_theme_color_override("font_color", Color(0.76, 0.73, 0.66, 1.0))
+	_subtitle_label.add_theme_color_override("font_color", CartoonThemeFactory.ASH_TEXT)
 	title_vbox.add_child(_subtitle_label)
 
 	_shape_box = _ShapeBox.new()
@@ -123,14 +123,8 @@ func _init() -> void:
 	_synergy_label.custom_minimum_size = Vector2(268.0, 0.0)
 	_synergy_label.add_theme_font_override("font", CartoonThemeFactory.create_body_font())
 	_synergy_label.add_theme_font_size_override("font_size", 14)
-	_synergy_label.add_theme_color_override("font_color", Color(0.95, 0.79, 0.30, 1.0))
+	_synergy_label.add_theme_color_override("font_color", Color(0.722, 0.451, 0.031, 1.0))
 	vbox.add_child(_synergy_label)
-
-
-func _draw() -> void:
-	# Warm inner parchment line inside the sculpted antique-brass outer border
-	if size.x > 8.0 and size.y > 8.0:
-		draw_rect(Rect2(Vector2(3.5, 3.5), size - Vector2(7.0, 7.0)), Color(0.95, 0.90, 0.78, 0.20), false, 1.0)
 
 
 func show_for_item(item: ItemData, target_global_pos: Vector2, _is_stash: bool = false, _unused_compare: ItemData = null, _set_counts: Dictionary = {}) -> void:
@@ -139,8 +133,8 @@ func show_for_item(item: ItemData, target_global_pos: Vector2, _is_stash: bool =
 		return
 
 	var r_col: Color = ItemGlyphs.get_rarity_color(item.rarity)
-	var header_bg := Color(0.11, 0.115, 0.145, 1.0).lerp(r_col, 0.13)
-	var header_sb: StyleBoxFlat = CartoonThemeFactory.make_comic_box(header_bg, r_col, 1, 6)
+	var header_bg := CartoonThemeFactory.CARD_SURFACE.lerp(r_col, 0.14)
+	var header_sb: StyleBoxFlat = CartoonThemeFactory.make_comic_box(header_bg, r_col, 2, 8)
 	header_sb.content_margin_left = 7
 	header_sb.content_margin_right = 7
 	header_sb.content_margin_top = 5
@@ -149,31 +143,17 @@ func show_for_item(item: ItemData, target_global_pos: Vector2, _is_stash: bool =
 
 	_glyph_box.visible = true
 	_glyph_box.set_item(item)
-	_shape_box.visible = item.is_relic()
-	if item.is_relic():
-		_shape_box.set_item(item, r_col)
+	_shape_box.visible = true
+	_shape_box.set_item(item, r_col)
 	_name_label.text = item.display_name
-	_name_label.add_theme_color_override("font_color", r_col)
-
-	var rar_txt: String = item.get_rarity_label().capitalize()
-	if item.is_relic():
-		_subtitle_label.text = "Relikt • %s" % rar_txt
-		_subtitle_label.add_theme_color_override("font_color", Color(0.76, 0.73, 0.66, 1.0))
-	else:
-		var ser_name: String = ItemData.get_series_name(item.series_id) if not item.series_id.is_empty() else ""
-		if not ser_name.is_empty():
-			_subtitle_label.text = "Uzbrojenie • Seria %s" % ser_name
-			_subtitle_label.add_theme_color_override("font_color", ItemData.get_series_color(item.series_id))
-		else:
-			_subtitle_label.text = "Uzbrojenie • %s" % rar_txt
-			_subtitle_label.add_theme_color_override("font_color", Color(0.76, 0.73, 0.66, 1.0))
-	_subtitle_label.visible = true
+	_name_label.add_theme_color_override("font_color", CartoonThemeFactory.INK_TEXT)
+	_subtitle_label.visible = false
 
 	for child in _mods_box.get_children():
 		_mods_box.remove_child(child)
 		child.queue_free()
 
-	var stat_lines: PackedStringArray = item.get_modifier_lines() if item.is_gear() else item.get_relic_effect_lines()
+	var stat_lines: PackedStringArray = item.get_tooltip_lines()
 	for i in stat_lines.size():
 		var lbl := Label.new()
 		lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -181,29 +161,10 @@ func show_for_item(item: ItemData, target_global_pos: Vector2, _is_stash: bool =
 		lbl.text = stat_lines[i]
 		lbl.add_theme_font_override("font", CartoonThemeFactory.create_body_font())
 		lbl.add_theme_font_size_override("font_size", 15)
-		lbl.add_theme_color_override("font_color", Color(0.94, 0.92, 0.87, 1.0))
+		lbl.add_theme_color_override("font_color", CartoonThemeFactory.INK_TEXT)
 		_mods_box.add_child(lbl)
 
-	var extra_parts: PackedStringArray = []
-	var extra_col: Color = Color(0.92, 0.76, 0.34, 1.0)
-	if item.is_gear() and not item.series_id.is_empty():
-		var series_desc: String = ItemData.get_series_bonus_desc(item.series_id)
-		if series_desc.is_empty():
-			var sname: String = ItemData.get_series_name(item.series_id)
-			if not sname.is_empty():
-				series_desc = "Seria %s" % sname
-		if not series_desc.is_empty():
-			extra_parts.append(series_desc)
-			extra_col = ItemData.get_series_color(item.series_id)
-
-	var special_lines: PackedStringArray = item.get_special_modifier_lines()
-	if not special_lines.is_empty():
-		extra_parts.append(special_lines[0])
-
-	var extra_text: String = "\n".join(extra_parts)
-	_synergy_label.text = extra_text
-	_synergy_label.add_theme_color_override("font_color", extra_col)
-	_synergy_label.visible = not extra_text.is_empty()
+	_synergy_label.visible = false
 
 	visible = true
 	size = Vector2(296.0, 0.0)
@@ -213,8 +174,8 @@ func show_for_item(item: ItemData, target_global_pos: Vector2, _is_stash: bool =
 
 
 func show_for_tag(title: String, subtitle: String, desc: String, accent_col: Color, target_global_pos: Vector2) -> void:
-	var header_bg := Color(0.11, 0.115, 0.145, 1.0).lerp(accent_col, 0.14)
-	var header_sb: StyleBoxFlat = CartoonThemeFactory.make_comic_box(header_bg, accent_col, 1, 6)
+	var header_bg := CartoonThemeFactory.CARD_SURFACE.lerp(accent_col, 0.14)
+	var header_sb: StyleBoxFlat = CartoonThemeFactory.make_comic_box(header_bg, accent_col, 2, 8)
 	header_sb.content_margin_left = 10
 	header_sb.content_margin_right = 10
 	header_sb.content_margin_top = 8
@@ -224,9 +185,9 @@ func show_for_tag(title: String, subtitle: String, desc: String, accent_col: Col
 	_glyph_box.visible = false
 	_shape_box.visible = false
 	_name_label.text = title
-	_name_label.add_theme_color_override("font_color", accent_col)
+	_name_label.add_theme_color_override("font_color", CartoonThemeFactory.INK_TEXT)
 	_subtitle_label.text = subtitle
-	_subtitle_label.add_theme_color_override("font_color", Color(0.76, 0.73, 0.66, 1.0))
+	_subtitle_label.add_theme_color_override("font_color", CartoonThemeFactory.ASH_TEXT)
 	_subtitle_label.visible = not subtitle.is_empty()
 
 	for child in _mods_box.get_children():
@@ -240,7 +201,7 @@ func show_for_tag(title: String, subtitle: String, desc: String, accent_col: Col
 		lbl.text = desc
 		lbl.add_theme_font_override("font", CartoonThemeFactory.create_body_font())
 		lbl.add_theme_font_size_override("font_size", 15)
-		lbl.add_theme_color_override("font_color", Color(0.94, 0.92, 0.87, 1.0))
+		lbl.add_theme_color_override("font_color", CartoonThemeFactory.INK_TEXT)
 		_mods_box.add_child(lbl)
 
 	_synergy_label.visible = false
@@ -255,9 +216,9 @@ func show_combo_preview(combos: Array, target_global_pos: Vector2) -> void:
 	if combos.is_empty():
 		hide_tooltip()
 		return
-	var gold := Color(0.96, 0.81, 0.34, 1.0)
-	var header_bg := Color(0.14, 0.11, 0.05, 1.0)
-	var header_sb: StyleBoxFlat = CartoonThemeFactory.make_comic_box(header_bg, gold, 1, 6)
+	var combo_gold: Color = Color(0.722, 0.451, 0.031, 1.0)
+	var header_bg := CartoonThemeFactory.CARD_SURFACE.lerp(CartoonThemeFactory.GOLD_ACCENT, 0.16)
+	var header_sb: StyleBoxFlat = CartoonThemeFactory.make_comic_box(header_bg, combo_gold, 2, 8)
 	header_sb.content_margin_left = 10
 	header_sb.content_margin_right = 10
 	header_sb.content_margin_top = 8
@@ -267,9 +228,9 @@ func show_combo_preview(combos: Array, target_global_pos: Vector2) -> void:
 	_glyph_box.visible = false
 	_shape_box.visible = false
 	_name_label.text = "★ ODKRYTE KOMBO"
-	_name_label.add_theme_color_override("font_color", gold)
+	_name_label.add_theme_color_override("font_color", combo_gold)
 	_subtitle_label.text = "Aktywne po upuszczeniu"
-	_subtitle_label.add_theme_color_override("font_color", Color(0.84, 0.78, 0.62, 1.0))
+	_subtitle_label.add_theme_color_override("font_color", CartoonThemeFactory.ASH_TEXT)
 	_subtitle_label.visible = true
 
 	for child in _mods_box.get_children():
@@ -288,7 +249,7 @@ func show_combo_preview(combos: Array, target_global_pos: Vector2) -> void:
 		title_lbl.text = "★ %s (+ %s)" % [cname, partner] if not partner.is_empty() else "★ %s" % cname
 		title_lbl.add_theme_font_override("font", CartoonThemeFactory.create_body_font())
 		title_lbl.add_theme_font_size_override("font_size", 15)
-		title_lbl.add_theme_color_override("font_color", gold)
+		title_lbl.add_theme_color_override("font_color", combo_gold)
 		_mods_box.add_child(title_lbl)
 
 		if not cdesc.is_empty():
@@ -298,7 +259,7 @@ func show_combo_preview(combos: Array, target_global_pos: Vector2) -> void:
 			desc_lbl.text = "  " + cdesc
 			desc_lbl.add_theme_font_override("font", CartoonThemeFactory.create_body_font())
 			desc_lbl.add_theme_font_size_override("font_size", 14)
-			desc_lbl.add_theme_color_override("font_color", Color(0.94, 0.92, 0.87, 1.0))
+			desc_lbl.add_theme_color_override("font_color", CartoonThemeFactory.INK_TEXT)
 			_mods_box.add_child(desc_lbl)
 
 	_synergy_label.visible = false

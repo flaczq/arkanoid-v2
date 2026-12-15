@@ -14,24 +14,35 @@ signal skills_changed(skills: Dictionary)
 signal relic_triggered(item: ItemData, amp: float, combo_ids: Array)
 signal gear_triggered(gear_key: String)
 signal sweep_updated(progress: float)
+signal sweep_phase_changed(new_phase: int)
 
 enum SweepPhase { ARRANGE, SWEEP }
 
 const GRID_COLS: int = 7
-const GRID_ROWS: int = 4
-const GRID_CELLS: int = 28
+const GRID_ROWS: int = 6
+const GRID_CELLS: int = 42
 const STASH_SIZE: int = 7
-const ARRANGE_DURATION: float = 4.2
-const SWEEP_DURATION: float = 2.6
+const ARRANGE_DURATION: float = 3.2
+const SWEEP_DURATION: float = 2.2
+
+const CHICKEN_STARTER_CELLS: Array[Vector2i] = [
+	# Row 0 (Head)
+	Vector2i(4, 0),
+	# Row 1 (Tail tip + Neck)
+	Vector2i(0, 1), Vector2i(3, 1), Vector2i(4, 1),
+	# Row 2 (Tail + Body)
+	Vector2i(0, 2), Vector2i(1, 2), Vector2i(2, 2), Vector2i(3, 2), Vector2i(4, 2), Vector2i(5, 2),
+	# Row 3 (Belly)
+	Vector2i(1, 3), Vector2i(2, 3), Vector2i(3, 3), Vector2i(4, 3), Vector2i(5, 3),
+	# Row 4 (Underbelly)
+	Vector2i(2, 4), Vector2i(3, 4), Vector2i(4, 4),
+	# Row 5 (Chicken Feet)
+	Vector2i(2, 5), Vector2i(4, 5),
+]
 
 const UNLOCK_ORDER: Array[Vector2i] = [
-	Vector2i(5, 0), Vector2i(5, 1),
-	Vector2i(5, 2), Vector2i(0, 3),
-	Vector2i(1, 3), Vector2i(2, 3),
-	Vector2i(3, 3), Vector2i(4, 3),
-	Vector2i(6, 0), Vector2i(6, 1),
-	Vector2i(6, 2), Vector2i(5, 3),
-	Vector2i(6, 3),
+	Vector2i(5, 1), Vector2i(1, 1), Vector2i(6, 2), Vector2i(0, 3),
+	Vector2i(6, 3), Vector2i(1, 4), Vector2i(5, 4), Vector2i(3, 0),
 ]
 
 const GEAR_KEYS: Array[String] = ["helm", "weapon", "armor", "offhand", "boots"]
@@ -45,7 +56,7 @@ var shop_offers: Array[Dictionary] = []
 var stats: HeroStats = HeroStats.new()
 var runic_shards: int = 0
 var current_map_level: int = 1
-var character_id: String = "knight"
+var character_id: String = "chicken"
 var acquired_skills: Dictionary = {}
 var _known_combo_names: Dictionary = {}
 
@@ -78,9 +89,7 @@ static func gear_key_for_slot(slot_type: ItemData.SlotType) -> String:
 
 func _get_starter_cells_for_character(_char_id: String) -> Array[Vector2i]:
 	var cells: Array[Vector2i] = []
-	for r in range(0, 3):
-		for c in range(0, 5):
-			cells.append(Vector2i(c, r))
+	cells.assign(CHICKEN_STARTER_CELLS.duplicate())
 	return cells
 
 
@@ -115,12 +124,25 @@ func reset_with_starters() -> void:
 	runic_shards = 0
 	current_map_level = 1
 
+	var sword := LootGenerator.create_tutorial_sword()
+	placed_items.append({"item": sword, "pos": Vector2i(3, 2)})
+	var whet := LootGenerator.create_tutorial_whetstone()
+	placed_items.append({"item": whet, "pos": Vector2i(4, 2)})
+
 	_recalculate_stats(false)
 	inventory_changed.emit()
 	stats_changed.emit(stats)
 	shards_changed.emit(runic_shards)
 	skills_changed.emit(acquired_skills)
 	sweep_updated.emit(0.0)
+
+
+func is_cell_in_shape(cell: Vector2i) -> bool:
+	return cell in CHICKEN_STARTER_CELLS or cell in UNLOCK_ORDER
+
+
+func get_shape_cell_count() -> int:
+	return CHICKEN_STARTER_CELLS.size() + UNLOCK_ORDER.size()
 
 
 func is_cell_unlocked(cell: Vector2i) -> bool:
@@ -187,12 +209,12 @@ func notify_gear_used(gear_key: String) -> void:
 # --- 2-Phase Bazaar Sweep-Line ---
 
 func get_active_sweep_cols() -> int:
-	var max_col: int = 4
+	var max_col: int = 5
 	for r in GRID_ROWS:
 		for c in GRID_COLS:
 			if unlocked_cells[r * GRID_COLS + c] and c > max_col:
 				max_col = c
-	return clampi(max_col + 1, 5, GRID_COLS)
+	return clampi(max_col + 1, 6, GRID_COLS)
 
 
 func get_sweep_col_f() -> float:
@@ -218,11 +240,14 @@ func mark_item_spent_if_behind_sweep(_item: ItemData, _pos: Vector2i) -> void:
 
 
 func reset_sweep_cycle() -> void:
+	var prev_phase: int = sweep_phase
 	sweep_phase = SweepPhase.ARRANGE
 	phase_timer = 0.0
 	sweep_progress = 0.0
 	sweep_active = false
 	triggered_this_cycle.clear()
+	if prev_phase != SweepPhase.ARRANGE:
+		sweep_phase_changed.emit(SweepPhase.ARRANGE)
 	sweep_updated.emit(0.0)
 
 
@@ -239,6 +264,7 @@ func step_sweep(sim_dt: float, is_combat: bool) -> void:
 			phase_timer = 0.0
 			sweep_progress = 0.0
 			triggered_this_cycle.clear()
+			sweep_phase_changed.emit(SweepPhase.SWEEP)
 	else:
 		sweep_progress = clampf(phase_timer / SWEEP_DURATION, 0.0, 1.0)
 		var col_f: float = get_sweep_col_f()
@@ -257,8 +283,43 @@ func step_sweep(sim_dt: float, is_combat: bool) -> void:
 			phase_timer = 0.0
 			sweep_progress = 0.0
 			triggered_this_cycle.clear()
+			sweep_phase_changed.emit(SweepPhase.ARRANGE)
 
 	sweep_updated.emit(sweep_progress)
+
+
+func get_ordered_placed_entries() -> Array[Dictionary]:
+	var ordered: Array[Dictionary] = placed_items.duplicate()
+	ordered.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		var pa: Vector2i = a.get("pos", Vector2i.ZERO)
+		var pb: Vector2i = b.get("pos", Vector2i.ZERO)
+		if pa.x != pb.x:
+			return pa.x < pb.x
+		return pa.y < pb.y
+	)
+	return ordered
+
+
+func set_turn_lock(locked: bool, highlight_col: float = -1.0) -> void:
+	if not locked:
+		reset_sweep_cycle()
+		return
+	sweep_active = true
+	var prev: int = sweep_phase
+	sweep_phase = SweepPhase.SWEEP
+	sweep_progress = clampf((highlight_col + 0.5) / float(get_active_sweep_cols()), 0.0, 1.0) if highlight_col >= 0.0 else 0.0
+	if prev != SweepPhase.SWEEP:
+		sweep_phase_changed.emit(SweepPhase.SWEEP)
+	sweep_updated.emit(sweep_progress)
+
+
+func trigger_single_entry(entry: Dictionary) -> void:
+	var item: ItemData = entry.get("item", null) as ItemData
+	if item == null:
+		return
+	var amp: float = float(stats.relic_amps.get(item.id, 1.0))
+	var cids: Array = stats.relic_combo_ids.get(item.id, [])
+	relic_triggered.emit(item, amp, cids)
 
 
 # --- Relic Backpack Grid ---
@@ -303,8 +364,6 @@ func get_overlapping_entries(pos: Vector2i, sz: Vector2i, ignore_item: ItemData 
 func can_place_on_grid(item: ItemData, pos: Vector2i, ignore_item: ItemData = null) -> Dictionary:
 	if item == null:
 		return {"valid": false, "swap_entry": {}, "reason": "null", "conflict_entry": {}}
-	if not item.is_relic():
-		return {"valid": false, "swap_entry": {}, "reason": "gear_only", "conflict_entry": {}}
 	var sz: Vector2i = item.get_grid_size()
 	for dy in sz.y:
 		for dx in sz.x:
@@ -369,17 +428,7 @@ func auto_place_from_stash(stash_idx: int) -> bool:
 	if stash_idx < 0 or stash_idx >= STASH_SIZE:
 		return false
 	var item: ItemData = stash[stash_idx] as ItemData
-	if item == null:
-		return false
-
-	if item.is_gear():
-		stash[stash_idx] = null
-		var prev: ItemData = equip_gear(item)
-		stash[stash_idx] = prev
-		inventory_changed.emit()
-		return true
-
-	if is_backpack_locked():
+	if item == null or is_backpack_locked():
 		return false
 
 	var orig_rot: int = item.rotation
@@ -490,6 +539,25 @@ func get_salvage_value(item: ItemData) -> int:
 		ItemData.Rarity.UNIQUE:
 			return 28
 	return 3
+
+
+func upgrade_random_placed_item() -> ItemData:
+	var candidates: Array[ItemData] = []
+	for entry: Dictionary in placed_items:
+		var it: ItemData = entry.get("item", null) as ItemData
+		if it != null and int(it.rarity) < int(ItemData.Rarity.UNIQUE):
+			candidates.append(it)
+	if candidates.is_empty():
+		for st_var in stash:
+			var it: ItemData = st_var as ItemData
+			if it != null and int(it.rarity) < int(ItemData.Rarity.UNIQUE):
+				candidates.append(it)
+	if candidates.is_empty():
+		return null
+	var chosen: ItemData = candidates[randi() % candidates.size()]
+	LootGenerator.upgrade_item_rarity(chosen)
+	_on_grid_mutated()
+	return chosen
 
 
 func add_skill(skill_id: String) -> int:

@@ -24,7 +24,41 @@ static var _next_id: int = 1
 
 
 static func generate_item(wave: int = 1, min_rarity: int = ItemData.Rarity.NORMAL) -> ItemData:
+	if randf() < 0.45:
+		return generate_gear(wave, min_rarity)
 	return generate_relic(wave, min_rarity)
+
+
+static func upgrade_item_rarity(item: ItemData) -> bool:
+	if item == null:
+		return false
+	if int(item.rarity) < int(ItemData.Rarity.UNIQUE):
+		item.rarity = (int(item.rarity) + 1) as ItemData.Rarity
+	if item.is_gear():
+		if item.modifiers.has("attack_damage"):
+			item.modifiers["attack_damage"] = float(item.modifiers["attack_damage"]) + 1.0
+		elif item.modifiers.has("max_hp"):
+			item.modifiers["max_hp"] = float(item.modifiers["max_hp"]) + 2.0
+		elif item.modifiers.has("move_speed"):
+			item.modifiers["move_speed"] = float(item.modifiers["move_speed"]) + 1.0
+		else:
+			item.modifiers["attack_damage"] = 1.0
+	else:
+		item.modifiers["attack_damage"] = float(item.modifiers.get("attack_damage", 0.0)) + 1.0
+	return true
+
+
+static func create_tutorial_sword() -> ItemData:
+	var item := ItemData.new()
+	item.id = "tut_sword_%d" % _next_id
+	_next_id += 1
+	item.slot_type = ItemData.SlotType.WEAPON
+	item.rarity = ItemData.Rarity.NORMAL
+	item.item_level = 1
+	item.base_size = ItemData.default_size_for_slot(ItemData.SlotType.WEAPON)
+	item.display_name = "Kogucia Ostroga"
+	item.modifiers = {"attack_damage": 1.0, "attack_range": 1.0}
+	return item
 
 
 static func generate_gear(wave: int = 1, min_rarity: int = ItemData.Rarity.NORMAL, forced_slot: int = -1) -> ItemData:
@@ -93,7 +127,7 @@ static func create_tutorial_rope() -> ItemData:
 	item.rarity = ItemData.Rarity.NORMAL
 	item.item_level = 1
 	item.base_size = ItemData.default_size_for_slot(ItemData.SlotType.ROPE)
-	item.display_name = "Sznurek"
+	item.display_name = "Tłusta Dżdżownica"
 	return item
 
 
@@ -105,7 +139,7 @@ static func create_tutorial_whetstone() -> ItemData:
 	item.rarity = ItemData.Rarity.NORMAL
 	item.item_level = 1
 	item.base_size = ItemData.default_size_for_slot(ItemData.SlotType.WHETSTONE)
-	item.display_name = "Osełka"
+	item.display_name = "Kamyk do Dzioba"
 	return item
 
 
@@ -152,34 +186,28 @@ static func _pick_icon(slot: int) -> String:
 static func _build_name(slot: int, rarity: int, sid: String, perk: String) -> String:
 	if rarity >= ItemData.Rarity.RARE and not perk.is_empty():
 		match perk:
-			"dodge_roll": return "Buty Przewrotu"
-			"double_shot": return "Bliźniacze Ostrze"
-			"auto_shield": return "Pawęż Tarczy" if slot == ItemData.SlotType.OFFHAND else "Kirys Tarczy"
-			"ricochet": return "Sztylet Rykoszetu"
+			"dodge_roll": return "Skrzydlate Łapki"
+			"double_shot": return "Podwójna Ostroga"
+			"auto_shield": return "Puchowe Gniazdo" if slot == ItemData.SlotType.OFFHAND else "Puchowa Zbroja"
+			"ricochet": return "Odbijające Jajo"
 
 	if not sid.is_empty():
-		var adj: String = ""
-		match sid:
-			"crimson": adj = "Szkarłatny" if slot in [ItemData.SlotType.WEAPON, ItemData.SlotType.HELM] else ("Szkarłatna" if slot in [ItemData.SlotType.ARMOR, ItemData.SlotType.OFFHAND] else "Szkarłatne")
-			"iron": adj = "Żelazny" if slot in [ItemData.SlotType.WEAPON, ItemData.SlotType.HELM] else ("Żelazna" if slot in [ItemData.SlotType.ARMOR, ItemData.SlotType.OFFHAND] else "Żelazne")
-			"storm": adj = "Burzowy" if slot in [ItemData.SlotType.WEAPON, ItemData.SlotType.HELM] else ("Burzowa" if slot in [ItemData.SlotType.ARMOR, ItemData.SlotType.OFFHAND] else "Burzowe")
-			"sun": adj = "Słoneczny" if slot in [ItemData.SlotType.WEAPON, ItemData.SlotType.HELM] else ("Słoneczna" if slot in [ItemData.SlotType.ARMOR, ItemData.SlotType.OFFHAND] else "Słoneczne")
 		match slot:
-			ItemData.SlotType.WEAPON: return "%s Miecz" % adj
-			ItemData.SlotType.HELM: return "%s Hełm" % adj
-			ItemData.SlotType.ARMOR: return "%s Zbroja" % adj
-			ItemData.SlotType.OFFHAND: return "%s Tarcza" % adj
-			ItemData.SlotType.BOOTS: return "%s Buty" % adj
+			ItemData.SlotType.WEAPON: return "Kogucia Ostroga"
+			ItemData.SlotType.HELM: return "Skorupka"
+			ItemData.SlotType.ARMOR: return "Gęste Pióra"
+			ItemData.SlotType.OFFHAND: return "Tarcza Skrzydła"
+			ItemData.SlotType.BOOTS: return "Kurze Łapki"
 
 	match slot:
 		ItemData.SlotType.CARROT: return "Marchewka"
-		ItemData.SlotType.ROPE: return "Sznurek"
-		ItemData.SlotType.WHETSTONE: return "Osełka"
-		ItemData.SlotType.BUCKLER: return "Puklerz"
-		ItemData.SlotType.DAGGER: return "Sztylet"
-		ItemData.SlotType.HERB: return "Zioło"
-		ItemData.SlotType.FLINT: return "Krzesiwo"
-		ItemData.SlotType.RING: return "Pierścień"
+		ItemData.SlotType.ROPE: return "Dżdżownica"
+		ItemData.SlotType.WHETSTONE: return "Kamyk"
+		ItemData.SlotType.BUCKLER: return "Gniazdo"
+		ItemData.SlotType.DAGGER: return "Bojowe Jajko"
+		ItemData.SlotType.HERB: return "Złote Ziarno"
+		ItemData.SlotType.FLINT: return "Ostra Papryczka"
+		ItemData.SlotType.RING: return "Złoty Dzwonek"
 	return "Przedmiot"
 
 

@@ -15,18 +15,34 @@ signal game_over(final_score: int, final_map: int)
 signal sfx_event(sfx_name: String)
 signal shards_earned(amount: int)
 signal hero_gear_used(gear_key: String)
-signal room_changed(room_idx: int, total_rooms: int, is_boss: bool)
+signal battle_state_changed(in_battle: bool)
+signal battle_prep_changed(in_prep: bool, turn_num: int)
 
-enum Phase { READY, COMBAT, ADVANCING, INTERMISSION, GAME_OVER }
+enum Phase { EXPLORE, BATTLE_INTRO, BATTLE_PREP, BATTLE_PLAYER_TURN, BATTLE_ENEMY_TURN, BATTLE_VICTORY, INTERMISSION, GAME_OVER }
 
 const ARENA_WIDTH: float = 860.0
 const ARENA_HEIGHT: float = 720.0
-const WALL_LEFT: float = 22.0
-const WALL_RIGHT: float = 838.0
-const WALL_TOP: float = 68.0
-const WALL_BOTTOM: float = 702.0
-const MAX_DROPS_PER_MAP: int = 2
-const ROOM_STEP_Y: float = 580.0
+const WALL_LEFT: float = 58.0
+const WALL_RIGHT: float = 802.0
+const WALL_TOP: float = 84.0
+const WALL_BOTTOM: float = 674.0
+const BATTLE_INTRO_DURATION: float = 0.35
+const BATTLE_VICTORY_DURATION: float = 1.15
+
+const OUTLINE_INK := Color(0.173, 0.118, 0.086, 1.0)
+const TEXT_DARK := Color(0.173, 0.118, 0.086, 1.0)
+const MEADOW_GRASS := Color(0.490, 0.745, 0.376, 1.0)
+const MEADOW_BORDER := Color(0.329, 0.569, 0.275, 1.0)
+const DIRT_PATH := Color(0.847, 0.737, 0.541, 1.0)
+const PANEL_BG := Color(0.969, 0.925, 0.831, 1.0)
+const PANEL_INSET := Color(0.902, 0.835, 0.706, 1.0)
+const CARD_SURFACE := Color(0.992, 0.969, 0.914, 1.0)
+const CARD_HOVER := Color(1.000, 0.988, 0.953, 1.0)
+const BORDER_WARM := Color(0.557, 0.427, 0.298, 1.0)
+const SUNNY_GOLD := Color(0.922, 0.643, 0.125, 1.0)
+const BERRY_RED := Color(0.859, 0.267, 0.275, 1.0)
+const SKY_BLUE := Color(0.247, 0.588, 0.871, 1.0)
+const LEAF_GREEN := Color(0.239, 0.659, 0.357, 1.0)
 
 @onready var arena_bg: TextureRect = $ArenaBg
 @onready var playfield_layer: Node2D = $PlayfieldLayer
@@ -38,11 +54,11 @@ const ROOM_STEP_Y: float = 580.0
 @onready var hero: Hero = $PlayfieldLayer/Hero
 @onready var ball: Ball = $PlayfieldLayer/Ball
 
-var echo_orbs_container: Node2D = null
-var hero_shots_container: Node2D = null
+var battle_view: PokemonBattleView = null
+var inventory_system: InventorySystem = null
 var current_stats: HeroStats = HeroStats.new()
 var active_modifier: MapModifier = null
-var phase: Phase = Phase.READY
+var phase: Phase = Phase.EXPLORE
 var score: int = 0
 var map_num: int = 1
 var combo: int = 0
@@ -52,33 +68,27 @@ var sim_speed: float = 1.0
 var _combo_timer: float = 0.0
 var _hitstop_timer: float = 0.0
 var _shake_strength: float = 0.0
-var _was_docked: bool = true
-var _auto_launch_timer: float = 0.55
-var _paddle_bounce_count: int = 0
 var _aegis_regen_timer: float = 3.0
 
-var world_top: float = -1160.0
-var world_bottom: float = 660.0
-var world_scroll_y: float = 0.0
-var max_scroll_y: float = 1160.0
+var _explore_waypoint: Vector2 = Vector2.INF
+var _pickup_pause_timer: float = 0.0
+var _active_enemy: Enemy = null
+var _battle_intro_timer: float = 0.0
+var _victory_timer: float = 0.0
+var _hero_peck_count: int = 0
 
-var current_room: int = 0
-var total_rooms: int = 3
-var _room_scroll_target: float = 0.0
-var _advance_dest: Vector2 = Vector2.ZERO
-
-var _drops_spawned_this_map: int = 0
+var _turn_num: int = 1
+var _turn_action_queue: Array[Dictionary] = []
+var _action_step_timer: float = 0.0
+var _enemy_turn_subphase: int = 0
+var _enemy_turn_timer: float = 0.0
+var _current_enemy_intent: Dictionary = {}
+var _current_callout_text: String = ""
+var _current_callout_col: Color = TEXT_DARK
+var _current_intent_text: String = ""
 
 
 func _ready() -> void:
-	echo_orbs_container = Node2D.new()
-	echo_orbs_container.name = "EchoOrbsContainer"
-	playfield_layer.add_child(echo_orbs_container)
-
-	hero_shots_container = Node2D.new()
-	hero_shots_container.name = "HeroShotsContainer"
-	playfield_layer.add_child(hero_shots_container)
-
 	hero.bounds_left = WALL_LEFT
 	hero.bounds_right = WALL_RIGHT
 	hero.bounds_top = WALL_TOP
@@ -87,16 +97,28 @@ func _ready() -> void:
 	hero.died.connect(_on_hero_died)
 	hero.aegis_blocked.connect(_on_hero_aegis_blocked)
 	hero.deflected.connect(_on_hero_deflected)
-	hero.shoot_requested.connect(_on_hero_shoot)
-	hero.melee_attack_requested.connect(_on_hero_melee_attack)
-	hero.rolled.connect(_on_hero_rolled)
-	hero.gear_used.connect(func(k: String) -> void: hero_gear_used.emit(k))
+	if hero.has_signal("gear_used"):
+		hero.gear_used.connect(func(k: String) -> void: hero_gear_used.emit(k))
 
 	if ball != null:
 		ball.visible = false
 
+	battle_view = PokemonBattleView.new()
+	battle_view.name = "PokemonBattleView"
+	battle_view.z_index = 20
+	battle_view.visible = false
+	add_child(battle_view)
+
 	apply_art_style()
 	start_new_run()
+
+
+func set_inventory_system(p_inv: InventorySystem) -> void:
+	inventory_system = p_inv
+
+
+func is_in_battle() -> bool:
+	return phase in [Phase.BATTLE_INTRO, Phase.BATTLE_PREP, Phase.BATTLE_PLAYER_TURN, Phase.BATTLE_ENEMY_TURN, Phase.BATTLE_VICTORY]
 
 
 func set_paused(p: bool) -> void:
@@ -122,8 +144,6 @@ func apply_art_style() -> void:
 		arena_bg.visible = false
 	if hero != null:
 		hero.queue_redraw()
-	if ball != null:
-		ball.queue_redraw()
 	for child in bricks_container.get_children():
 		if child is CanvasItem:
 			(child as CanvasItem).queue_redraw()
@@ -142,13 +162,6 @@ func apply_stats(stats: HeroStats) -> void:
 	if hero != null:
 		hero.apply_stats(stats)
 		hp_changed.emit(hero.hp, hero.max_hp)
-	if ball != null:
-		ball.apply_stats(stats)
-	if echo_orbs_container != null:
-		for child in echo_orbs_container.get_children():
-			var eb: Ball = child as Ball
-			if eb != null:
-				eb.apply_stats(stats)
 
 
 func start_new_run(p_map: int = 1, p_score: int = 0, p_hp: float = -1.0) -> void:
@@ -176,20 +189,32 @@ func start_next_map(chosen_mod: MapModifier = null) -> void:
 func _reset_map_state(override_hp: float) -> void:
 	combo = 0
 	_combo_timer = 0.0
-	_auto_launch_timer = 0.55
-	_paddle_bounce_count = 0
 	_aegis_regen_timer = 3.0
-	_drops_spawned_this_map = 0
-	current_room = 0
-	total_rooms = 3
-	world_scroll_y = 0.0
-	_room_scroll_target = 0.0
-	_advance_dest = Vector2.ZERO
-	world_top = -float(total_rooms - 1) * ROOM_STEP_Y
-	world_bottom = 660.0
-	max_scroll_y = float(total_rooms - 1) * ROOM_STEP_Y
+	_explore_waypoint = Vector2.INF
+	_pickup_pause_timer = 0.0
+	_active_enemy = null
+	_battle_intro_timer = 0.0
+	_victory_timer = 0.0
+	_hero_peck_count = 0
+	_turn_num = 1
+	_turn_action_queue.clear()
+	_action_step_timer = 0.0
+	_enemy_turn_subphase = 0
+	_enemy_turn_timer = 0.0
+	_current_enemy_intent = {}
+	_current_callout_text = ""
+	_current_callout_col = TEXT_DARK
+	_current_intent_text = ""
+	if inventory_system != null:
+		inventory_system.set_turn_lock(false)
 	_clear_all_entities()
-	hero.position = Vector2(ARENA_WIDTH * 0.5, 565.0)
+	if playfield_layer != null:
+		playfield_layer.position = Vector2.ZERO
+		playfield_layer.modulate.a = 1.0
+	if battle_view != null:
+		battle_view.end_battle()
+		battle_view.visible = false
+	hero.position = Vector2(430.0, 585.0)
 	if override_hp >= 0.0:
 		hero.reset_full(current_stats)
 		if override_hp > 0.0:
@@ -198,68 +223,54 @@ func _reset_map_state(override_hp: float) -> void:
 		hero.apply_stats(current_stats)
 	if ball != null:
 		ball.visible = false
-	phase = Phase.COMBAT
+	phase = Phase.EXPLORE
 	docked_changed.emit(false)
+	battle_state_changed.emit(false)
+	battle_prep_changed.emit(false, 0)
 	combo_changed.emit(0)
 	hp_changed.emit(hero.hp, hero.max_hp)
 	map_changed.emit(map_num)
 
 
 func _build_current_map() -> void:
-	world_scroll_y = 0.0
-	_room_scroll_target = 0.0
-	_lock_hero_to_room(0.0)
-	_spawn_room(0)
-	queue_redraw()
-
-
-func _lock_hero_to_room(scroll_y: float) -> void:
-	hero.bounds_left = WALL_LEFT
-	hero.bounds_right = WALL_RIGHT
-	hero.bounds_top = WALL_TOP - scroll_y + 20.0
-	hero.bounds_bottom = WALL_BOTTOM - scroll_y - 24.0
-
-
-func _spawn_room(r_idx: int) -> void:
-	var room_base_y: float = -float(r_idx) * ROOM_STEP_Y
-	var info: Dictionary = MapBuilder.build_room(
+	MapBuilder.build_meadow_map(
 		map_num,
-		r_idx,
-		room_base_y,
 		bricks_container,
 		enemies_container,
-		_on_enemy_shoot,
+		drops_container,
 		func(cur: float, mx: float) -> void:
-			boss_hp_changed.emit(cur > 0.0, cur, mx, "BOSS: STRAŻNIK KATEDRY")
+			boss_hp_changed.emit(cur > 0.0, cur, mx, "BOSS: DZIKI KNUR")
 	)
+	hero.position = Vector2(430.0, 585.0)
+	hero.bounds_left = WALL_LEFT
+	hero.bounds_right = WALL_RIGHT
+	hero.bounds_top = WALL_TOP
+	hero.bounds_bottom = WALL_BOTTOM
+	phase = Phase.EXPLORE
+	if battle_view != null:
+		battle_view.visible = false
+	_explore_waypoint = Vector2.INF
+	battle_state_changed.emit(false)
 
-	var init_drops: Variant = info.get("initial_drops", [])
-	if init_drops is Array:
-		for d_entry_var in (init_drops as Array):
-			if not (d_entry_var is Dictionary):
-				continue
-			var d_entry: Dictionary = d_entry_var as Dictionary
-			var d_item: ItemData = d_entry.get("item", null) as ItemData
-			if d_item == null:
-				continue
-			var drop := LootDrop.new()
-			drop.position = d_entry.get("pos", Vector2(430.0, room_base_y + 440.0))
-			drop.setup(d_item, bool(d_entry.get("infinite", true)))
-			drops_container.add_child(drop)
+	var has_boss: bool = false
+	for child in enemies_container.get_children():
+		var en: Enemy = child as Enemy
+		if en != null and is_instance_valid(en) and en.archetype == Enemy.Archetype.BOAR_BOSS:
+			has_boss = true
+			boss_hp_changed.emit(true, en.hp, en.max_hp, "BOSS: DZIKI KNUR")
+			break
+	if not has_boss:
+		boss_hp_changed.emit(false, 0.0, 1.0, "")
 
-	var has_boss: bool = bool(info.get("has_boss", false))
-	var boss_hp_val: float = float(info.get("boss_hp", 0.0))
-	boss_hp_changed.emit(has_boss, boss_hp_val, maxf(boss_hp_val, 1.0), str(info.get("boss_name", "")))
-	room_changed.emit(r_idx, total_rooms, has_boss)
+	targets_changed.emit(_count_remaining_targets())
+	queue_redraw()
 
 
 func _clear_all_entities() -> void:
 	var containers: Array[Node] = [bricks_container, enemies_container, projectiles_container, drops_container, vfx_container]
-	if echo_orbs_container != null:
-		containers.append(echo_orbs_container)
-	if hero_shots_container != null:
-		containers.append(hero_shots_container)
 	for container: Node in containers:
+		if container == null:
+			continue
 		for child in container.get_children():
 			container.remove_child(child)
 			child.queue_free()
@@ -267,6 +278,10 @@ func _clear_all_entities() -> void:
 
 func _physics_process(delta: float) -> void:
 	if phase == Phase.GAME_OVER or is_paused:
+		return
+
+	if phase == Phase.INTERMISSION:
+		hero.queue_redraw()
 		return
 
 	if _hitstop_timer > 0.0:
@@ -281,148 +296,416 @@ func _physics_process(delta: float) -> void:
 			combo = 0
 			combo_changed.emit(0)
 
-	var prev_scroll: float = world_scroll_y
-	if phase == Phase.COMBAT:
-		world_scroll_y = float(current_room) * ROOM_STEP_Y
-	elif phase == Phase.ADVANCING:
-		world_scroll_y = lerpf(world_scroll_y, _room_scroll_target, clampf(sim_dt * 4.5, 0.0, 1.0))
-
 	var shake := Vector2.ZERO
 	if _shake_strength > 0.1:
 		shake = Vector2(randf_range(-_shake_strength, _shake_strength), randf_range(-_shake_strength, _shake_strength))
 		_shake_strength = lerpf(_shake_strength, 0.0, clampf(delta * 14.0, 0.0, 1.0))
-	playfield_layer.position = Vector2(shake.x, world_scroll_y + shake.y)
-	if absf(world_scroll_y - prev_scroll) > 0.05 or phase == Phase.COMBAT or phase == Phase.ADVANCING:
-		queue_redraw()
 
-	# Passive Auto-Shield regeneration (Rare Armor / Shield skill)
-	if phase == Phase.COMBAT and current_stats.has_auto_shield and not hero.has_aegis_shield:
-		_aegis_regen_timer -= sim_dt
-		if _aegis_regen_timer <= 0.0:
-			_aegis_regen_timer = maxf(4.5, 8.0 - float(maxi(0, current_stats.auto_shield_rank - 1)) * 2.5)
-			if hero.grant_aegis_shield():
-				ArenaVfx.spawn_floating_text(vfx_container, "TARCZA", hero.position + Vector2(0.0, -30.0), Color(0.95, 0.79, 0.30, 1.0), 14)
+	playfield_layer.position = shake
+	playfield_layer.modulate.a = 1.0
 
-	var bricks: Array = bricks_container.get_children()
-	var enemies: Array = enemies_container.get_children()
-	var projectiles: Array = projectiles_container.get_children()
-	var drops: Array = drops_container.get_children()
-
-	if phase == Phase.ADVANCING:
-		var arrived: bool = hero.step_advance_to(sim_dt, _advance_dest)
-		_step_drops(sim_dt)
-		if absf(world_scroll_y - _room_scroll_target) < 2.0 and arrived:
-			world_scroll_y = _room_scroll_target
-			playfield_layer.position = Vector2(shake.x, world_scroll_y + shake.y)
-			_lock_hero_to_room(world_scroll_y)
-			phase = Phase.COMBAT
-			queue_redraw()
-	elif phase != Phase.INTERMISSION:
-		var vis_bottom: float = WALL_BOTTOM - world_scroll_y
-		hero.step_ai_knight(sim_dt, bricks, enemies, projectiles, drops, phase == Phase.COMBAT, vis_bottom)
-		if phase == Phase.COMBAT:
-			_step_hero_shots(sim_dt)
-			_step_enemies_and_projectiles(sim_dt)
-		_step_drops(sim_dt)
-	else:
-		hero.queue_redraw()
+	match phase:
+		Phase.EXPLORE:
+			_step_explore(sim_dt)
+		Phase.BATTLE_INTRO:
+			_step_battle_intro(sim_dt)
+		Phase.BATTLE_PREP:
+			_step_battle_prep(sim_dt)
+		Phase.BATTLE_PLAYER_TURN:
+			_step_battle_player_turn(sim_dt)
+		Phase.BATTLE_ENEMY_TURN:
+			_step_battle_enemy_turn(sim_dt)
+		Phase.BATTLE_VICTORY:
+			_step_battle_victory(sim_dt)
 
 	abilities_updated.emit(hero.has_aegis_shield)
 
+
+func _step_explore(sim_dt: float) -> void:
+	var bricks: Array = bricks_container.get_children()
+	var enemies: Array = enemies_container.get_children()
+	var drops: Array = drops_container.get_children()
+
+	if _pickup_pause_timer > 0.0:
+		_pickup_pause_timer = maxf(0.0, _pickup_pause_timer - sim_dt)
+		hero.queue_redraw()
+	elif hero.step_explore_chicken(sim_dt, enemies, drops, bricks, _explore_waypoint):
+		_explore_waypoint = Vector2.INF
+		queue_redraw()
+
+	_step_drops(sim_dt)
+
+	var home_bounds := Rect2(WALL_LEFT + 36.0, WALL_TOP + 36.0, WALL_RIGHT - WALL_LEFT - 72.0, WALL_BOTTOM - WALL_TOP - 72.0)
+	for child in enemies:
+		var enemy: Enemy = child as Enemy
+		if enemy == null or not is_instance_valid(enemy) or enemy.is_queued_for_deletion() or enemy.hp <= 0.0:
+			continue
+		enemy.step_overworld(sim_dt, home_bounds)
+		if hero.position.distance_to(enemy.position) <= enemy.encounter_radius:
+			_begin_pokemon_battle(enemy)
+			return
+
 	var remaining: int = _count_remaining_targets()
 	targets_changed.emit(remaining)
-	if phase == Phase.COMBAT and remaining == 0:
-		_auto_collect_room_drops()
-		if current_room + 1 < total_rooms:
-			_begin_room_advance()
+	if remaining == 0:
+		_enter_intermission()
+
+
+func _begin_pokemon_battle(enemy: Enemy) -> void:
+	if enemy == null or not is_instance_valid(enemy):
+		return
+	_active_enemy = enemy
+	_explore_waypoint = Vector2.INF
+	_pickup_pause_timer = 0.0
+	_hero_peck_count = 0
+	_turn_num = 1
+	_turn_action_queue.clear()
+	_action_step_timer = 0.0
+	_battle_intro_timer = BATTLE_INTRO_DURATION
+	_victory_timer = 0.0
+	_current_callout_text = ""
+	_current_callout_col = TEXT_DARK
+	_current_intent_text = ""
+	phase = Phase.BATTLE_INTRO
+	if battle_view != null:
+		battle_view.visible = true
+		battle_view.start_battle(hero, enemy)
+		battle_view.set_turn_state(1, "SPOTKANIE!", "", TEXT_DARK, "", false, 1.0, 0.0, "")
+	battle_state_changed.emit(true)
+	battle_prep_changed.emit(false, 1)
+	sfx_event.emit("parry")
+	queue_redraw()
+
+
+func _step_battle_intro(sim_dt: float) -> void:
+	_battle_intro_timer -= sim_dt
+	var intro_t: float = clampf(_battle_intro_timer / BATTLE_INTRO_DURATION, 0.0, 1.0)
+	if battle_view != null:
+		battle_view.set_turn_state(1, "SPOTKANIE!", "", TEXT_DARK, "", false, intro_t, 0.0, "")
+		battle_view.step_anim(sim_dt, 0.0)
+	if _battle_intro_timer <= 0.0:
+		_enter_battle_prep(1)
+
+
+func _abort_battle_to_explore() -> void:
+	_active_enemy = null
+	_turn_action_queue.clear()
+	if inventory_system != null:
+		inventory_system.set_turn_lock(false)
+	if battle_view != null:
+		battle_view.end_battle()
+		battle_view.visible = false
+	phase = Phase.EXPLORE
+	battle_state_changed.emit(false)
+	battle_prep_changed.emit(false, _turn_num)
+
+
+func _enter_battle_prep(turn_num: int) -> void:
+	if _active_enemy == null or not is_instance_valid(_active_enemy) or _active_enemy.is_queued_for_deletion():
+		_abort_battle_to_explore()
+		return
+	if _active_enemy.hp <= 0.0:
+		_enter_battle_victory()
+		return
+	phase = Phase.BATTLE_PREP
+	_turn_num = turn_num
+	_current_enemy_intent = _active_enemy.get_intent_for_turn(_turn_num)
+	if inventory_system != null:
+		inventory_system.set_turn_lock(false)
+
+	var intent_label: String = str(_current_enemy_intent.get("label", "Atak"))
+	var intent_dmg: float = float(_current_enemy_intent.get("damage", _active_enemy.battle_damage))
+	var intent_blk: float = float(_current_enemy_intent.get("block", 0.0))
+	var intent_text: String = "⚔ %s: %d obr." % [intent_label, int(round(intent_dmg))]
+	if intent_blk > 0.0:
+		intent_text += " (+%d tar.)" % int(round(intent_blk))
+	_current_intent_text = intent_text
+	_current_callout_text = ""
+	_current_callout_col = TEXT_DARK
+
+	if battle_view != null:
+		battle_view.set_turn_state(_turn_num, "TURA %d • PRZYGOTOWANIE" % _turn_num, "", TEXT_DARK, intent_text, true)
+	battle_prep_changed.emit(true, _turn_num)
+
+
+func _step_battle_prep(sim_dt: float) -> void:
+	if _active_enemy == null or not is_instance_valid(_active_enemy) or _active_enemy.is_queued_for_deletion():
+		_abort_battle_to_explore()
+		return
+	if battle_view != null:
+		battle_view.step_anim(sim_dt, 0.0)
+
+
+func start_player_turn() -> void:
+	if phase != Phase.BATTLE_PREP:
+		return
+	if _active_enemy == null or not is_instance_valid(_active_enemy) or _active_enemy.is_queued_for_deletion():
+		_abort_battle_to_explore()
+		return
+	battle_prep_changed.emit(false, _turn_num)
+	_turn_action_queue.clear()
+	if inventory_system != null:
+		var entries: Array[Dictionary] = inventory_system.get_ordered_placed_entries()
+		for entry: Dictionary in entries:
+			_turn_action_queue.append({"kind": "item", "entry": entry})
+	_turn_action_queue.append({"kind": "peck"})
+
+	phase = Phase.BATTLE_PLAYER_TURN
+	_action_step_timer = 0.15
+	if inventory_system != null:
+		inventory_system.set_turn_lock(true, 0.0)
+	if battle_view != null:
+		battle_view.set_turn_state(_turn_num, "TURA %d • RUCH KURY" % _turn_num, "", TEXT_DARK, _current_intent_text, false)
+
+
+func _step_battle_player_turn(sim_dt: float) -> void:
+	if _active_enemy == null or not is_instance_valid(_active_enemy) or _active_enemy.is_queued_for_deletion():
+		_abort_battle_to_explore()
+		return
+
+	hero.step_battle_timers(sim_dt)
+	if battle_view != null:
+		battle_view.step_anim(sim_dt, 0.0)
+
+	_action_step_timer -= sim_dt
+	if _action_step_timer > 0.0:
+		return
+
+	if _active_enemy.hp <= 0.0:
+		_enter_battle_victory()
+		return
+
+	if _turn_action_queue.is_empty():
+		_begin_enemy_turn()
+		return
+
+	var action: Dictionary = _turn_action_queue.pop_front()
+	var kind: String = str(action.get("kind", ""))
+	if kind == "item":
+		var entry: Dictionary = action.get("entry", {}) as Dictionary
+		var pos: Vector2i = entry.get("pos", Vector2i.ZERO)
+		if inventory_system != null:
+			inventory_system.set_turn_lock(true, float(pos.x))
+			inventory_system.trigger_single_entry(entry)
+		_action_step_timer = 0.72
+	else:
+		if inventory_system != null:
+			inventory_system.set_turn_lock(true, -1.0)
+		_perform_kura_peck()
+		_action_step_timer = 0.78
+
+	if _active_enemy.hp <= 0.0 and phase == Phase.BATTLE_PLAYER_TURN:
+		_enter_battle_victory()
+
+
+func _set_battle_callout(text: String, col: Color) -> void:
+	_current_callout_text = text
+	_current_callout_col = col
+	if battle_view == null:
+		return
+	var phase_title: String = "TURA %d • RUCH WROGA" % _turn_num if phase == Phase.BATTLE_ENEMY_TURN else "TURA %d • RUCH KURY" % _turn_num
+	battle_view.set_turn_state(_turn_num, phase_title, text, col, _current_intent_text, false)
+
+
+func _perform_kura_peck() -> void:
+	_hero_peck_count += 1
+	var dmg: float = hero.get_effective_attack()
+	var label: String = "DZIÓB!"
+	var col: Color = TEXT_DARK
+	var proj_kind: String = "peck"
+
+	if hero.fire_imbue_charges > 0:
+		hero.fire_imbue_charges -= 1
+		dmg += hero.fire_imbue_dmg
+		label = "OGNISTY DZIÓB!"
+		col = Color(0.95, 0.45, 0.12, 1.0)
+
+	if current_stats.has_shockwave and (_hero_peck_count % 3 == 0):
+		dmg += hero.get_effective_attack() * (0.45 + float(current_stats.shockwave_rank) * 0.15)
+		label = "FALA PIÓR!"
+		col = SKY_BLUE
+		proj_kind = "feather"
+
+	_active_enemy.take_damage(dmg, Vector2.RIGHT)
+	if battle_view != null:
+		battle_view.trigger_hero_attack(dmg, label, col, proj_kind)
+	_set_battle_callout("Kura używa: %s (%d obr.)" % [label, int(round(dmg))], col)
+	sfx_event.emit("hit")
+
+	if current_stats.has_blade_throw and _active_enemy.hp > 0.0:
+		var extra_dmg: float = maxf(1.0, hero.get_effective_attack() * 0.55)
+		_active_enemy.take_damage(extra_dmg, Vector2.RIGHT)
+		if battle_view != null:
+			battle_view.trigger_hero_attack(extra_dmg, "RZUT PIÓREM!", SUNNY_GOLD, "feather")
+		sfx_event.emit("hit")
+
+
+func _begin_enemy_turn() -> void:
+	if _active_enemy == null or not is_instance_valid(_active_enemy) or _active_enemy.is_queued_for_deletion():
+		_abort_battle_to_explore()
+		return
+	if _active_enemy.hp <= 0.0:
+		_enter_battle_victory()
+		return
+	phase = Phase.BATTLE_ENEMY_TURN
+	_enemy_turn_subphase = 0
+	_enemy_turn_timer = 0.50
+	if inventory_system != null:
+		inventory_system.set_turn_lock(true, -1.0)
+	var intent_label: String = str(_current_enemy_intent.get("label", "Atak"))
+	_set_battle_callout("Szykuje: %s!" % intent_label, BERRY_RED)
+
+
+func _step_battle_enemy_turn(sim_dt: float) -> void:
+	if _active_enemy == null or not is_instance_valid(_active_enemy) or _active_enemy.is_queued_for_deletion():
+		_abort_battle_to_explore()
+		return
+
+	_enemy_turn_timer -= sim_dt
+	var telegraph: float = clampf(1.0 - (_enemy_turn_timer / 0.50), 0.0, 1.0) if _enemy_turn_subphase == 0 else 0.0
+	if battle_view != null:
+		battle_view.step_anim(sim_dt, telegraph)
+
+	if _enemy_turn_timer > 0.0:
+		return
+
+	if _enemy_turn_subphase == 0:
+		var intent_label: String = str(_current_enemy_intent.get("label", "Atak"))
+		var intent_dmg: float = float(_current_enemy_intent.get("damage", _active_enemy.battle_damage))
+		var intent_blk: float = float(_current_enemy_intent.get("block", 0.0))
+
+		if intent_blk > 0.0:
+			_active_enemy.block_hp += intent_blk
+
+		if intent_dmg > 0.0:
+			var dodge_chance: float = 0.18 + float(current_stats.dodge_roll_rank) * 0.08
+			if current_stats.has_dodge_roll and randf() < dodge_chance:
+				if battle_view != null:
+					battle_view.trigger_enemy_attack(0.0, "UNIK!")
+				_set_battle_callout("Kura robi unik przed %s!" % intent_label, LEAF_GREEN)
+				sfx_event.emit("dash")
+			else:
+				var had_shield: bool = (hero.temp_shield_timer > 0.0 or hero.has_aegis_shield)
+				var prev_hp: float = hero.hp
+				hero.take_damage(intent_dmg)
+				var blocked_lbl: String = "ZABLOKOWANO!" if (had_shield and hero.hp >= prev_hp) else ""
+				var dealt: float = maxf(0.0, prev_hp - hero.hp)
+				if battle_view != null:
+					battle_view.trigger_enemy_attack(dealt, blocked_lbl)
+				if not blocked_lbl.is_empty():
+					_set_battle_callout("Tarcza blokuje %s!" % intent_label, SKY_BLUE)
+				else:
+					_set_battle_callout("%s zadaje %d obr.!" % [intent_label, int(round(dealt))], BERRY_RED)
 		else:
+			_set_battle_callout("%s (+%d tarczy)!" % [intent_label, int(round(intent_blk))], SKY_BLUE)
+
+		_enemy_turn_subphase = 1
+		_enemy_turn_timer = 0.78
+	else:
+		if hero.hp > 0.0 and phase == Phase.BATTLE_ENEMY_TURN:
+			_enter_battle_prep(_turn_num + 1)
+
+
+func _enter_battle_victory() -> void:
+	phase = Phase.BATTLE_VICTORY
+	_victory_timer = BATTLE_VICTORY_DURATION
+	_turn_action_queue.clear()
+	battle_state_changed.emit(false)
+	battle_prep_changed.emit(false, _turn_num)
+	if inventory_system != null:
+		inventory_system.set_turn_lock(false)
+
+	score += _active_enemy.score_value
+	score_changed.emit(score)
+
+	if _active_enemy.archetype == Enemy.Archetype.BOAR_BOSS:
+		boss_hp_changed.emit(false, 0.0, 1.0, "")
+
+	var heal_amt: float = 2.0 + current_stats.life_leech_per_kill
+	var healed: float = hero.heal(heal_amt)
+	hp_changed.emit(hero.hp, hero.max_hp)
+
+	var dropped_item: ItemData = LootGenerator.generate_item(map_num)
+	if dropped_item != null:
+		loot_collected.emit(dropped_item)
+
+	_current_callout_text = "+%d pkt • +%d HP!" % [_active_enemy.score_value, int(round(healed))]
+	_current_callout_col = SUNNY_GOLD
+	if battle_view != null:
+		battle_view.set_turn_state(_turn_num, "ZWYCIĘSTWO!", _current_callout_text, SUNNY_GOLD, "", false, 0.0, 0.0, "ZWYCIĘSTWO!")
+	sfx_event.emit("victory")
+
+
+func _step_battle_victory(sim_dt: float) -> void:
+	_victory_timer -= sim_dt
+	var outro_t: float = 1.0 - clampf(_victory_timer / BATTLE_VICTORY_DURATION, 0.0, 1.0)
+	if battle_view != null:
+		battle_view.set_turn_state(_turn_num, "ZWYCIĘSTWO!", _current_callout_text, SUNNY_GOLD, "", false, 0.0, outro_t, "ZWYCIĘSTWO!")
+		battle_view.step_anim(sim_dt, 0.0)
+	if _victory_timer <= 0.0:
+		if _active_enemy != null and is_instance_valid(_active_enemy):
+			if _active_enemy.get_parent() == enemies_container:
+				enemies_container.remove_child(_active_enemy)
+			_active_enemy.queue_free()
+		_active_enemy = null
+		if battle_view != null:
+			battle_view.end_battle()
+			battle_view.visible = false
+		var rem: int = _count_remaining_targets()
+		targets_changed.emit(rem)
+		if rem == 0:
 			_enter_intermission()
+		else:
+			phase = Phase.EXPLORE
+			_explore_waypoint = Vector2.INF
+			queue_redraw()
 
 
-func _auto_collect_room_drops() -> void:
+func set_mouse_hover(screen_pos: Vector2) -> void:
+	if phase != Phase.EXPLORE:
+		return
+	var local_pos: Vector2 = screen_pos - playfield_layer.position
 	for child in drops_container.get_children():
 		var drop: LootDrop = child as LootDrop
+		if drop != null and is_instance_valid(drop):
+			var hover_rect: Rect2 = drop.get_rect().grow(10.0)
+			if hover_rect.size.x < 72.0:
+				hover_rect = Rect2(drop.position - Vector2(36.0, 36.0), Vector2(72.0, 72.0))
+			var new_hover: bool = hover_rect.has_point(local_pos)
+			if drop.is_hovered != new_hover:
+				drop.is_hovered = new_hover
+				drop.queue_redraw()
+
+
+func handle_arena_click(screen_pos: Vector2) -> void:
+	if phase != Phase.EXPLORE:
+		return
+	var local_pos: Vector2 = screen_pos - playfield_layer.position
+	var children: Array = drops_container.get_children()
+	for i in range(children.size() - 1, -1, -1):
+		var drop: LootDrop = children[i] as LootDrop
 		if drop == null or not is_instance_valid(drop) or drop.is_queued_for_deletion():
 			continue
-		var picked: ItemData = drop.item
-		drop.queue_free()
-		if picked != null:
-			loot_collected.emit(picked)
-			sfx_event.emit("loot")
-			ArenaVfx.spawn_floating_text(vfx_container, "+%s!" % picked.display_name, drop.position + Vector2(0.0, -24.0), picked.get_rarity_color(), 18)
+		var click_rect: Rect2 = drop.get_rect().grow(12.0)
+		if click_rect.size.x < 76.0:
+			click_rect = Rect2(drop.position - Vector2(38.0, 38.0), Vector2(76.0, 76.0))
+		if click_rect.has_point(local_pos):
+			_collect_drop(drop)
+			return
+
+	_explore_waypoint = Vector2(
+		clampf(local_pos.x, WALL_LEFT + 20.0, WALL_RIGHT - 20.0),
+		clampf(local_pos.y, WALL_TOP + 20.0, WALL_BOTTOM - 20.0)
+	)
+	queue_redraw()
 
 
-func _begin_room_advance() -> void:
-	current_room += 1
-	_room_scroll_target = float(current_room) * ROOM_STEP_Y
-	for child in projectiles_container.get_children():
-		child.queue_free()
-	if hero_shots_container != null:
-		for child in hero_shots_container.get_children():
-			child.queue_free()
-	_spawn_room(current_room)
-	_advance_dest = Vector2(ARENA_WIDTH * 0.5, 550.0 - _room_scroll_target)
-	phase = Phase.ADVANCING
-
-
-func _deflect_nearby_projectiles() -> void:
-	for child in projectiles_container.get_children():
-		var proj: EnemyProjectile = child as EnemyProjectile
-		if proj == null or not is_instance_valid(proj) or proj.is_reflected:
-			continue
-		if proj.position.distance_to(hero.position) <= hero.paddle_width * 0.65 + 14.0:
-			proj.reflect_toward(_find_nearest_target_dir(proj.position), current_stats.orb_damage * 2.2)
-			_add_combo(2)
-			_hitstop_timer = maxf(_hitstop_timer, 0.025)
-			sfx_event.emit("parry")
-			ArenaVfx.spawn_floating_text(vfx_container, "ODBITY POCISK!", proj.position + Vector2(0.0, -18.0), Color(1.0, 0.88, 0.25, 1.0), 19)
-
-
-func _find_nearest_target_dir(from_pos: Vector2) -> Vector2:
-	var best_pos: Vector2 = from_pos + Vector2.UP
-	var best_d2: float = 1e12
-	for child in enemies_container.get_children():
-		var e: Enemy = child as Enemy
-		if e != null and is_instance_valid(e) and e.hp > 0.0:
-			var d2: float = from_pos.distance_squared_to(e.position)
-			if d2 < best_d2:
-				best_d2 = d2
-				best_pos = e.position
-	if best_d2 < 1e11:
-		return (best_pos - from_pos).normalized()
-	for child in bricks_container.get_children():
-		var b: Brick = child as Brick
-		if b != null and is_instance_valid(b) and b.brick_type != Brick.BrickType.BUMPER and b.hp > 0.0:
-			var d2_b: float = from_pos.distance_squared_to(b.position)
-			if d2_b < best_d2:
-				best_d2 = d2_b
-				best_pos = b.position
-	return (best_pos - from_pos).normalized()
-
-
-func _spawn_echo_orb(pos: Vector2, dir: Vector2) -> void:
-	if echo_orbs_container == null or echo_orbs_container.get_child_count() >= 3:
-		return
-	var echo := Ball.new()
-	echo.bounds_left = WALL_LEFT
-	echo.bounds_right = WALL_RIGHT
-	echo.bounds_top = WALL_TOP
-	echo.bounds_bottom = WALL_BOTTOM
-	echo.brick_hit.connect(_on_ball_brick_hit)
-	echo.bumper_hit.connect(_on_ball_bumper_hit)
-	echo.enemy_hit.connect(_on_ball_enemy_hit)
-	echo.wall_hit.connect(_on_ball_wall_hit)
-	echo_orbs_container.add_child(echo)
-	echo.setup_echo(pos, dir, current_stats)
-	ArenaVfx.spawn_floating_text(vfx_container, "KULA ECHA!", pos + Vector2(0.0, -18.0), Color(0.32, 0.88, 1.0, 1.0), 18)
+func handle_arena_right_click(_screen_pos: Vector2) -> void:
+	pass
 
 
 func _count_remaining_targets() -> int:
 	var count: int = 0
-	for child in bricks_container.get_children():
-		var b: Brick = child as Brick
-		if b != null and is_instance_valid(b) and not b.is_queued_for_deletion() and b.hp > 0.0 and b.brick_type != Brick.BrickType.BUMPER:
-			count += 1
 	for child in enemies_container.get_children():
 		var e: Enemy = child as Enemy
 		if e != null and is_instance_valid(e) and not e.is_queued_for_deletion() and e.hp > 0.0:
@@ -430,64 +713,35 @@ func _count_remaining_targets() -> int:
 	return count
 
 
-func _on_hero_melee_attack(origin: Vector2, dir: Vector2, reach: float, arc_deg: float, dmg: float, is_shockwave: bool) -> void:
-	var final_dmg: float = dmg
-	if hero != null and hero.fire_imbue_charges > 0:
-		hero.fire_imbue_charges -= 1
-		final_dmg += hero.fire_imbue_dmg
-		ArenaVfx.spawn_spark_burst(vfx_container, get_tree(), origin + dir * 26.0, Color(1.0, 0.48, 0.14, 0.95), 9)
-		hero.queue_redraw()
-
-	var half_rad: float = deg_to_rad(arc_deg * 0.55)
-	var hit_any: bool = false
-
-	for b_child in bricks_container.get_children():
-		var br: Brick = b_child as Brick
-		if br == null or not is_instance_valid(br) or br.is_queued_for_deletion() or br.hp <= 0.0 or br.brick_type == Brick.BrickType.BUMPER:
-			continue
-		var to_b: Vector2 = br.position - origin
-		var d: float = to_b.length()
-		var br_r: float = maxf(br.size.x, br.size.y) * 0.5
-		if d <= reach + br_r:
-			var ang: float = absf(dir.angle_to(to_b.normalized())) if d > 2.0 else 0.0
-			if d < 32.0 or ang <= half_rad:
-				hit_any = true
-				ArenaVfx.spawn_spark_burst(vfx_container, get_tree(), br.position, Color(0.88, 0.91, 0.96, 0.8), 4)
-				if br.take_damage(final_dmg):
-					_handle_brick_destroyed(br)
-
-	for e_child in enemies_container.get_children():
-		var en: Enemy = e_child as Enemy
-		if en == null or not is_instance_valid(en) or en.is_queued_for_deletion() or en.hp <= 0.0:
-			continue
-		var to_e: Vector2 = en.position - origin
-		var d: float = to_e.length()
-		if d <= reach + en.radius:
-			var ang: float = absf(dir.angle_to(to_e.normalized())) if d > 2.0 else 0.0
-			if d < 32.0 or ang <= half_rad:
-				hit_any = true
-				ArenaVfx.spawn_spark_burst(vfx_container, get_tree(), en.position, Color(0.92, 0.45, 0.50, 0.85), 5)
-				if en.take_damage(final_dmg, to_e.normalized()):
-					_handle_enemy_killed(en)
-
-	if hit_any:
-		_shake_strength = maxf(_shake_strength, 2.5)
-		sfx_event.emit("brick_hit")
-	else:
-		sfx_event.emit("hit")
-
-	if is_shockwave and hero_shots_container != null:
-		var wave_shot := HeroShot.new()
-		var wave_range: float = 175.0 + float(current_stats.shockwave_rank) * 35.0
-		wave_shot.setup(origin + dir * 18.0, dir, final_dmg * 0.85, 0, HeroShot.ShotStyle.SHOCKWAVE, 340.0, wave_range, true)
-		hero_shots_container.add_child(wave_shot)
-
-
 func apply_relic_trigger(item: ItemData, amp: float, combo_ids: Array) -> void:
-	if item == null or hero == null or phase != Phase.COMBAT:
+	if item == null or hero == null or phase != Phase.BATTLE_PLAYER_TURN:
+		return
+	if _active_enemy == null or not is_instance_valid(_active_enemy) or _active_enemy.hp <= 0.0:
 		return
 	var eff_amp: float = maxf(0.5, amp)
 	match item.slot_type:
+		ItemData.SlotType.WEAPON:
+			var wave_dmg: float = hero.get_effective_attack() * eff_amp
+			_active_enemy.take_damage(wave_dmg, Vector2.RIGHT)
+			if battle_view != null:
+				battle_view.trigger_hero_attack(wave_dmg, "FALA PIÓR!", BERRY_RED, "feather")
+			_set_battle_callout("Kura używa: %s (%d obr.)" % [item.display_name, int(round(wave_dmg))], BERRY_RED)
+			sfx_event.emit("hit")
+		ItemData.SlotType.BOOTS:
+			hero.apply_temp_speed(2.0 * eff_amp, 2.0)
+			if battle_view != null:
+				battle_view.trigger_hero_buff("ZRYW +2 SPD", SUNNY_GOLD)
+			_set_battle_callout("Kura używa: %s (+2 SPD)" % item.display_name, SUNNY_GOLD)
+		ItemData.SlotType.OFFHAND, ItemData.SlotType.ARMOR:
+			hero.grant_temp_shield(2.8 * eff_amp)
+			if battle_view != null:
+				battle_view.trigger_hero_buff("TARCZA!", SKY_BLUE)
+			_set_battle_callout("Kura używa: %s (Tarcza!)" % item.display_name, SKY_BLUE)
+		ItemData.SlotType.HELM:
+			hero.apply_temp_attack(1.0 * eff_amp, 2.6)
+			if battle_view != null:
+				battle_view.trigger_hero_buff("SKUPIENIE +1 ATK", SUNNY_GOLD)
+			_set_battle_callout("Kura używa: %s (+1 ATK)" % item.display_name, SUNNY_GOLD)
 		ItemData.SlotType.CARROT:
 			var heal_amt: float = 1.0 * eff_amp
 			if combo_ids.has("hearty_meal"):
@@ -495,23 +749,27 @@ func apply_relic_trigger(item: ItemData, amp: float, combo_ids: Array) -> void:
 			var healed: float = hero.heal(heal_amt)
 			hp_changed.emit(hero.hp, hero.max_hp)
 			hero.apply_temp_speed(2.0 * eff_amp, 1.8)
-			ArenaVfx.spawn_spark_burst(vfx_container, get_tree(), hero.position, Color(1.0, 0.58, 0.18, 0.9), 7)
-			if healed > 0.5:
-				ArenaVfx.spawn_floating_text(vfx_container, "+%d HP" % int(round(healed)), hero.position + Vector2(0.0, -38.0), Color(0.42, 0.95, 0.55, 1.0), 15)
+			var lbl: String = "+%d HP" % int(round(healed)) if healed > 0.5 else "MARCHEWKA!"
+			if battle_view != null:
+				battle_view.trigger_hero_buff(lbl, LEAF_GREEN)
+			_set_battle_callout("Kura używa: %s (%s)" % [item.display_name, lbl], LEAF_GREEN)
 		ItemData.SlotType.ROPE:
 			var atk_spd_mult: float = 1.0 + 0.25 * eff_amp
 			hero.apply_temp_attack_speed(atk_spd_mult, 2.4)
 			if combo_ids.has("harpoon"):
 				hero.apply_temp_speed(1.0 * eff_amp, 1.5)
-			ArenaVfx.spawn_spark_burst(vfx_container, get_tree(), hero.position, Color(0.86, 0.72, 0.44, 0.9), 6)
-			ArenaVfx.spawn_floating_text(vfx_container, "SZYBKI CIOS!", hero.position + Vector2(0.0, -38.0), Color(0.95, 0.84, 0.48, 1.0), 14)
+			if battle_view != null:
+				battle_view.trigger_hero_buff("SZYBKI CIOS!", SUNNY_GOLD)
+			_set_battle_callout("Kura używa: %s (Szybki cios!)" % item.display_name, SUNNY_GOLD)
 		ItemData.SlotType.WHETSTONE:
 			var bonus_atk: float = 1.0 * eff_amp
 			if combo_ids.has("keen_blade"):
 				bonus_atk += 1.0 * eff_amp
 			hero.apply_temp_attack(bonus_atk, 2.6)
-			ArenaVfx.spawn_spark_burst(vfx_container, get_tree(), hero.position, Color(1.0, 0.85, 0.30, 0.95), 7)
-			ArenaVfx.spawn_floating_text(vfx_container, "+%d ATK" % int(round(bonus_atk)), hero.position + Vector2(0.0, -38.0), Color(1.0, 0.84, 0.32, 1.0), 15)
+			var atk_lbl: String = "+%d ATK" % int(round(bonus_atk))
+			if battle_view != null:
+				battle_view.trigger_hero_buff(atk_lbl, SUNNY_GOLD)
+			_set_battle_callout("Kura używa: %s (%s)" % [item.display_name, atk_lbl], SUNNY_GOLD)
 		ItemData.SlotType.BUCKLER:
 			var shield_dur: float = 3.8 if combo_ids.has("bound_shield") else 3.0
 			hero.grant_temp_shield(shield_dur)
@@ -519,23 +777,18 @@ func apply_relic_trigger(item: ItemData, amp: float, combo_ids: Array) -> void:
 				var v_heal: float = hero.heal(1.0 * eff_amp)
 				if v_heal > 0.5:
 					hp_changed.emit(hero.hp, hero.max_hp)
-			ArenaVfx.spawn_spark_burst(vfx_container, get_tree(), hero.position, Color(0.32, 0.78, 1.0, 0.95), 8)
-			ArenaVfx.spawn_floating_text(vfx_container, "PUKLERZ!", hero.position + Vector2(0.0, -38.0), Color(0.40, 0.85, 1.0, 1.0), 15)
+			if battle_view != null:
+				battle_view.trigger_hero_buff("PUKLERZ!", SKY_BLUE)
+			_set_battle_callout("Kura używa: %s (Puklerz!)" % item.display_name, SKY_BLUE)
 		ItemData.SlotType.DAGGER:
-			if hero_shots_container != null:
-				var dir: Vector2 = _find_nearest_target_dir(hero.position)
-				if dir.length_squared() < 0.01:
-					dir = hero.aim_dir if hero.aim_dir.length_squared() > 0.01 else Vector2.UP
-				var shot := HeroShot.new()
-				var shot_dmg: float = hero.get_effective_attack() * eff_amp
-				var bounces: int = 1 if (current_stats.has_ricochet or combo_ids.has("harpoon")) else 0
-				var do_pierce: bool = combo_ids.has("keen_blade")
-				shot.setup(hero.position + dir * (hero.body_radius + 6.0), dir, shot_dmg, bounces, HeroShot.ShotStyle.BLADE, 440.0, 360.0, do_pierce)
-				if combo_ids.has("fire_dagger"):
-					shot.set_meta("fire_dagger", true)
-				hero_shots_container.add_child(shot)
-				sfx_event.emit("hit")
-				ArenaVfx.spawn_spark_burst(vfx_container, get_tree(), hero.position + dir * hero.body_radius, Color(0.88, 0.92, 1.0, 0.9), 5)
+			var shot_dmg: float = hero.get_effective_attack() * eff_amp
+			if combo_ids.has("fire_dagger"):
+				shot_dmg *= 1.35
+			_active_enemy.take_damage(shot_dmg, Vector2.RIGHT)
+			if battle_view != null:
+				battle_view.trigger_hero_attack(shot_dmg, "JAJKO!", TEXT_DARK, "egg")
+			_set_battle_callout("Kura używa: %s (%d obr.)" % [item.display_name, int(round(shot_dmg))], BERRY_RED)
+			sfx_event.emit("hit")
 		ItemData.SlotType.HERB:
 			var herb_heal: float = 2.0 * eff_amp
 			if combo_ids.has("hearty_meal"):
@@ -544,199 +797,68 @@ func apply_relic_trigger(item: ItemData, amp: float, combo_ids: Array) -> void:
 			hp_changed.emit(hero.hp, hero.max_hp)
 			if combo_ids.has("verdant_ward"):
 				hero.grant_temp_shield(2.5)
-			ArenaVfx.spawn_spark_burst(vfx_container, get_tree(), hero.position, Color(0.32, 0.95, 0.56, 0.92), 8)
-			if actual_h > 0.5:
-				ArenaVfx.spawn_floating_text(vfx_container, "+%d HP" % int(round(actual_h)), hero.position + Vector2(0.0, -38.0), Color(0.38, 1.0, 0.58, 1.0), 16)
+			var h_lbl: String = "+%d HP" % int(round(actual_h)) if actual_h > 0.5 else "ZIOŁO!"
+			if battle_view != null:
+				battle_view.trigger_hero_buff(h_lbl, LEAF_GREEN)
+			_set_battle_callout("Kura używa: %s (%s)" % [item.display_name, h_lbl], LEAF_GREEN)
 		ItemData.SlotType.FLINT:
 			hero.apply_fire_imbue(1.0 * eff_amp)
-			ArenaVfx.spawn_spark_burst(vfx_container, get_tree(), hero.position, Color(1.0, 0.46, 0.14, 0.95), 8)
-			ArenaVfx.spawn_floating_text(vfx_container, "OGIEŃ!", hero.position + Vector2(0.0, -38.0), Color(1.0, 0.56, 0.20, 1.0), 15)
+			var fire_col := Color(0.95, 0.45, 0.12, 1.0)
+			if battle_view != null:
+				battle_view.trigger_hero_buff("OGIEŃ!", fire_col)
+			_set_battle_callout("Kura używa: %s (Ogień!)" % item.display_name, fire_col)
 		ItemData.SlotType.RING:
 			hero.apply_temp_attack(1.0 * eff_amp, 2.6)
 			hero.apply_temp_speed(1.0 * eff_amp, 2.2)
-			ArenaVfx.spawn_spark_burst(vfx_container, get_tree(), hero.position, Color(1.0, 0.85, 0.30, 0.9), 6)
-			ArenaVfx.spawn_floating_text(vfx_container, "+1 ATK +1 SPD", hero.position + Vector2(0.0, -38.0), Color(1.0, 0.85, 0.34, 1.0), 14)
+			if battle_view != null:
+				battle_view.trigger_hero_buff("+1 ATK +1 SPD", SUNNY_GOLD)
+			_set_battle_callout("Kura używa: %s (+1 ATK, +1 SPD)" % item.display_name, SUNNY_GOLD)
 
 
-func _on_hero_shoot(origin: Vector2, dir: Vector2) -> void:
-	if hero_shots_container == null:
+func _collect_drop(drop: LootDrop) -> void:
+	if drop == null or not is_instance_valid(drop) or drop.is_queued_for_deletion():
 		return
-	var shot := HeroShot.new()
-	var bounces: int = 1 if current_stats.has_ricochet else 0
-	shot.setup(origin, dir, current_stats.attack_damage * 0.85, bounces, HeroShot.ShotStyle.BLADE, 390.0, 340.0, false)
-	hero_shots_container.add_child(shot)
-	sfx_event.emit("hit")
-
-
-func _on_hero_rolled() -> void:
-	sfx_event.emit("dash")
-	ArenaVfx.spawn_floating_text(vfx_container, "PRZEWRÓT", hero.position + Vector2(0.0, -28.0), Color(0.93, 0.95, 0.98, 0.92), 14)
-
-
-func _step_hero_shots(dt: float) -> void:
-	if hero_shots_container == null:
-		return
-	var play_bounds := Rect2(WALL_LEFT, WALL_TOP - world_scroll_y, WALL_RIGHT - WALL_LEFT, WALL_BOTTOM - WALL_TOP)
-	for child in hero_shots_container.get_children():
-		var shot: HeroShot = child as HeroShot
-		if shot == null or not is_instance_valid(shot):
-			continue
-		if not shot.step_shot(dt, play_bounds):
-			shot.queue_free()
-			continue
-
-		var consumed: bool = false
-		for b_child in bricks_container.get_children():
-			var br: Brick = b_child as Brick
-			if br == null or not is_instance_valid(br) or br.is_queued_for_deletion() or br.hp <= 0.0:
-				continue
-			if shot.hit_bricks.has(br):
-				continue
-			if br.get_rect().grow(shot.radius).has_point(shot.position):
-				shot.hit_bricks[br] = true
-				var destroyed: bool = br.take_damage(shot.damage)
-				ArenaVfx.spawn_spark_burst(vfx_container, get_tree(), shot.position, Color(0.85, 0.88, 0.94, 0.8), 4)
-				if destroyed:
-					_handle_brick_destroyed(br)
-				if shot.has_meta("fire_dagger"):
-					shot.remove_meta("fire_dagger")
-					_trigger_aoe_nova(shot.position, shot.damage * 0.5, 76.0, Color(1.0, 0.48, 0.16, 1.0))
-				if shot.pierce:
-					continue
-				if shot.bounces_left > 0:
-					shot.bounces_left -= 1
-					var next_dir: Vector2 = _find_next_brick_dir(shot.position, shot.hit_bricks)
-					if next_dir.length_squared() > 0.01:
-						shot.velocity = next_dir * 390.0
-					else:
-						consumed = true
-				else:
-					consumed = true
-				break
-
-		if consumed:
-			shot.queue_free()
-			continue
-
-		for e_child in enemies_container.get_children():
-			var en: Enemy = e_child as Enemy
-			if en == null or not is_instance_valid(en) or en.is_queued_for_deletion() or en.hp <= 0.0:
-				continue
-			if shot.hit_enemies.has(en):
-				continue
-			if shot.position.distance_to(en.position) <= en.radius + shot.radius:
-				shot.hit_enemies[en] = true
-				if en.take_damage(shot.damage, shot.velocity.normalized()):
-					_handle_enemy_killed(en)
-				if shot.has_meta("fire_dagger"):
-					shot.remove_meta("fire_dagger")
-					_trigger_aoe_nova(shot.position, shot.damage * 0.5, 76.0, Color(1.0, 0.48, 0.16, 1.0))
-				if not shot.pierce:
-					shot.queue_free()
-					break
-
-
-func _find_next_brick_dir(from_pos: Vector2, exclude: Dictionary) -> Vector2:
-	var best_pos: Vector2 = Vector2.ZERO
-	var best_d2: float = 1e12
-	for child in bricks_container.get_children():
-		var b: Brick = child as Brick
-		if b != null and is_instance_valid(b) and not b.is_queued_for_deletion() and b.hp > 0.0 and not exclude.has(b):
-			var d2: float = from_pos.distance_squared_to(b.position)
-			if d2 < best_d2:
-				best_d2 = d2
-				best_pos = b.position
-	if best_d2 < 1e11:
-		return (best_pos - from_pos).normalized()
-	return Vector2.ZERO
-
-
-func _add_combo(amount: int) -> void:
-	var mult: int = active_modifier.combo_gain_mult if active_modifier != null else 1
-	combo += amount * mult
-	_combo_timer = 4.2
-	combo_changed.emit(combo)
-
-
-func _step_enemies_and_projectiles(dt: float) -> void:
-	for child in enemies_container.get_children():
-		var enemy: Enemy = child as Enemy
-		if enemy == null or not is_instance_valid(enemy):
-			continue
-		var screen_y: float = enemy.position.y + world_scroll_y
-		var is_active: bool = (screen_y >= -30.0 and screen_y <= ARENA_HEIGHT + 30.0)
-		enemy.step_enemy(dt, hero.position, is_active)
-		if hero.position.distance_to(enemy.position) <= hero.body_radius + enemy.radius - 2.0:
-			hero.take_damage(enemy.contact_damage)
-
-	var play_bounds := Rect2(WALL_LEFT, WALL_TOP - world_scroll_y, WALL_RIGHT - WALL_LEFT, WALL_BOTTOM - WALL_TOP)
-	for child in projectiles_container.get_children():
-		var proj: EnemyProjectile = child as EnemyProjectile
-		if proj == null or not is_instance_valid(proj):
-			continue
-		if not proj.step_projectile(dt, play_bounds):
-			proj.queue_free()
-			continue
-		if proj.is_reflected:
-			var hit_reflected: bool = false
-			for e_child in enemies_container.get_children():
-				var en: Enemy = e_child as Enemy
-				if en != null and is_instance_valid(en) and en.hp > 0.0 and proj.position.distance_to(en.position) <= en.radius + proj.radius:
-					_on_ball_enemy_hit(en, proj.position, proj.damage, true)
-					proj.queue_free()
-					hit_reflected = true
-					break
-			if hit_reflected:
-				continue
-			for b_child in bricks_container.get_children():
-				var br: Brick = b_child as Brick
-				if br != null and is_instance_valid(br) and br.brick_type != Brick.BrickType.BUMPER and br.hp > 0.0 and br.get_rect().grow(proj.radius).has_point(proj.position):
-					_on_ball_brick_hit(br, proj.position, proj.damage, true)
-					proj.queue_free()
-					break
-		elif hero.get_paddle_rect().grow(proj.radius).has_point(proj.position):
-			hero.take_damage(proj.damage)
-			ArenaVfx.spawn_spark_burst(vfx_container, get_tree(), proj.position, Color(0.95, 0.2, 0.35, 1.0), 6)
-			proj.queue_free()
+	var picked: ItemData = drop.item
+	var d_pos: Vector2 = drop.position
+	drop.queue_free()
+	if picked != null:
+		loot_collected.emit(picked)
+		sfx_event.emit("loot")
+		_pickup_pause_timer = 0.50
+		ArenaVfx.spawn_floating_text(vfx_container, "+%s!" % picked.display_name, d_pos + Vector2(0.0, -24.0), picked.get_rarity_color(), 20)
 
 
 func _step_drops(delta: float) -> void:
-	var play_bounds := Rect2(WALL_LEFT, WALL_TOP - world_scroll_y, WALL_RIGHT - WALL_LEFT, WALL_BOTTOM - WALL_TOP)
-	var catch_rect: Rect2 = hero.get_paddle_rect().grow(14.0)
+	var play_bounds := Rect2(WALL_LEFT, WALL_TOP, WALL_RIGHT - WALL_LEFT, WALL_BOTTOM - WALL_TOP)
 	for child in drops_container.get_children():
 		var drop: LootDrop = child as LootDrop
-		if drop == null or not is_instance_valid(drop):
+		if drop == null or not is_instance_valid(drop) or drop.is_queued_for_deletion():
+			continue
+		if hero != null and drop.position.distance_to(hero.position) <= hero.get_hit_radius() + drop.radius + 10.0:
+			_collect_drop(drop)
 			continue
 		if not drop.step_drop(delta, play_bounds):
 			drop.queue_free()
-			continue
-		if catch_rect.has_point(drop.position):
-			var picked: ItemData = drop.item
-			drop.queue_free()
-			if picked != null:
-				loot_collected.emit(picked)
-				sfx_event.emit("loot")
-				ArenaVfx.spawn_floating_text(vfx_container, "+%s!" % picked.display_name, hero.position + Vector2(0.0, -34.0), picked.get_rarity_color(), 18)
 
 
 func _enter_intermission() -> void:
 	phase = Phase.INTERMISSION
+	battle_state_changed.emit(false)
+	battle_prep_changed.emit(false, _turn_num)
+	if inventory_system != null:
+		inventory_system.set_turn_lock(false)
 	boss_hp_changed.emit(false, 0.0, 1.0, "")
+	if battle_view != null:
+		battle_view.end_battle()
+		battle_view.visible = false
 	for child in projectiles_container.get_children():
 		child.queue_free()
 	for child in enemies_container.get_children():
 		child.queue_free()
-	if hero_shots_container != null:
-		for child in hero_shots_container.get_children():
-			child.queue_free()
 	for child in bricks_container.get_children():
-		var b: Brick = child as Brick
-		if b != null:
-			ArenaVfx.spawn_spark_burst(vfx_container, get_tree(), b.position, Color(1.0, 0.85, 0.25, 1.0), 8)
-			b.queue_free()
+		child.queue_free()
 	for child in drops_container.get_children():
 		child.queue_free()
-	ball.set_intermission_orbit(true)
 	var healed: int = int(round(hero.heal(current_stats.map_heal)))
 	hp_changed.emit(hero.hp, hero.max_hp)
 	score += 400 * map_num
@@ -753,337 +875,111 @@ func _on_hero_damaged(actual_dmg: int, current_hp: float, p_max_hp: float) -> vo
 	hp_changed.emit(current_hp, p_max_hp)
 	_shake_strength = 9.0
 	sfx_event.emit("hurt")
-	ArenaVfx.spawn_floating_text(vfx_container, "-%d HP" % actual_dmg, hero.position + Vector2(0.0, -30.0), Color(1.0, 0.25, 0.35, 1.0), 24)
+	if phase == Phase.EXPLORE:
+		ArenaVfx.spawn_floating_text(vfx_container, "-%d HP" % actual_dmg, hero.position + Vector2(0.0, -30.0), BERRY_RED, 22)
 
 
 func _on_hero_aegis_blocked() -> void:
 	sfx_event.emit("parry")
-	ArenaVfx.spawn_nova_ring(vfx_container, hero.position, 64.0, Color(1.0, 0.85, 0.25, 1.0))
-	ArenaVfx.spawn_floating_text(vfx_container, "ZABLOKOWANO!", hero.position + Vector2(0.0, -32.0), Color(1.0, 0.85, 0.25, 1.0), 21)
+	if phase == Phase.EXPLORE:
+		ArenaVfx.spawn_nova_ring(vfx_container, hero.position, 64.0, SUNNY_GOLD)
+		ArenaVfx.spawn_floating_text(vfx_container, "ZABLOKOWANO!", hero.position + Vector2(0.0, -32.0), SUNNY_GOLD, 20)
 
 
 func _on_hero_deflected() -> void:
 	sfx_event.emit("parry")
-	ArenaVfx.spawn_floating_text(vfx_container, "BLOK", hero.position + Vector2(0.0, -38.0), Color(0.55, 0.78, 0.98, 1.0), 18)
+	if phase == Phase.EXPLORE:
+		ArenaVfx.spawn_floating_text(vfx_container, "BLOK", hero.position + Vector2(0.0, -38.0), SKY_BLUE, 18)
 
 
 func _on_hero_died() -> void:
 	phase = Phase.GAME_OVER
+	battle_state_changed.emit(false)
+	battle_prep_changed.emit(false, _turn_num)
+	if inventory_system != null:
+		inventory_system.set_turn_lock(false)
 	boss_hp_changed.emit(false, 0.0, 1.0, "")
+	if battle_view != null:
+		battle_view.end_battle()
+		battle_view.visible = false
 	game_over.emit(score, map_num)
 
 
-func _on_ball_bumper_hit(brick: Brick, hit_pos: Vector2) -> void:
-	brick.take_damage(0.0)
-	_add_combo(1)
-	score += 35 * map_num
-	score_changed.emit(score)
-	ArenaVfx.spawn_spark_burst(vfx_container, get_tree(), hit_pos, Color(1.0, 0.84, 0.24, 1.0), 10)
-	_shake_strength = maxf(_shake_strength, 3.5)
-	sfx_event.emit("parry")
-	if current_stats.set_storm_3:
-		_trigger_chain_lightning(hit_pos, current_stats.orb_damage * 0.90)
-
-
-func _on_ball_brick_hit(brick: Brick, hit_pos: Vector2, dmg: float, is_crit: bool) -> void:
-	var final_dmg: float = dmg * (1.0 + minf(1.0, float(combo) * 0.05))
-	var destroyed: bool = brick.take_damage(final_dmg)
-	_add_combo(1)
-	var dmg_int: int = maxi(1, int(round(final_dmg)))
-	ArenaVfx.spawn_floating_text(vfx_container, "%d!" % dmg_int if is_crit else "%d" % dmg_int, hit_pos + Vector2(0.0, -10.0), Color(0.95, 0.79, 0.30, 0.95) if is_crit else Color(0.88, 0.90, 0.95, 0.85), 19 if is_crit else 15)
-	ArenaVfx.spawn_spark_burst(vfx_container, get_tree(), hit_pos, brick.base_color, 10 if destroyed else 5)
-	_shake_strength = maxf(_shake_strength, 6.0 if is_crit else 2.8)
-	sfx_event.emit("crit" if is_crit else ("shatter" if destroyed else "hit"))
-
-	if is_crit and randf() < current_stats.chain_lightning_chance:
-		_trigger_chain_lightning(hit_pos, final_dmg * 0.65)
-	if destroyed:
-		_handle_brick_destroyed(brick)
-
-
-func _on_ball_enemy_hit(enemy: Enemy, hit_pos: Vector2, dmg: float, is_crit: bool) -> void:
-	var final_dmg: float = dmg * (1.0 + minf(1.0, float(combo) * 0.05))
-	var destroyed: bool = enemy.take_damage(final_dmg, (enemy.position - hit_pos).normalized())
-	_add_combo(1)
-	var dmg_int: int = maxi(1, int(round(final_dmg)))
-	ArenaVfx.spawn_floating_text(vfx_container, "KRYT %d!" % dmg_int if is_crit else "%d" % dmg_int, hit_pos + Vector2(0.0, -12.0), Color(0.95, 0.79, 0.30, 0.95) if is_crit else Color(0.90, 0.92, 0.96, 0.90), 20 if is_crit else 16)
-	ArenaVfx.spawn_spark_burst(vfx_container, get_tree(), hit_pos, Color(0.92, 0.14, 0.28, 1.0), 14 if destroyed else 7)
-	_shake_strength = maxf(_shake_strength, 7.5 if destroyed else 3.5)
-	sfx_event.emit("crit" if is_crit else ("shatter" if destroyed else "hit"))
-
-	if is_crit and randf() < current_stats.chain_lightning_chance:
-		_trigger_chain_lightning(hit_pos, final_dmg * 0.65)
-	if destroyed:
-		_handle_enemy_killed(enemy)
-
-
-func _handle_brick_destroyed(brick: Brick) -> void:
-	if not is_instance_valid(brick) or brick.is_queued_for_deletion():
-		return
-	score += brick.score_value
-	score_changed.emit(score)
-	if brick.brick_type == Brick.BrickType.EXPLOSIVE:
-		_trigger_aoe_nova(brick.position, 26.0 + current_stats.nova_damage, 128.0, Color(1.0, 0.45, 0.14, 1.0))
-	elif current_stats.nova_damage > 0.0:
-		_trigger_aoe_nova(brick.position, current_stats.nova_damage, 95.0, Color(0.95, 0.20, 0.34, 1.0))
-	if brick.guaranteed_drop != null:
-		var drop := LootDrop.new()
-		drop.position = brick.position
-		drop.setup(brick.guaranteed_drop, true)
-		drops_container.add_child(drop)
-	else:
-		_try_spawn_loot(brick.position, brick.brick_type == Brick.BrickType.TREASURE, brick.brick_type == Brick.BrickType.ARMORED)
-	brick.queue_free()
-
-
-func _handle_enemy_killed(enemy: Enemy) -> void:
-	if not is_instance_valid(enemy) or enemy.is_queued_for_deletion():
-		return
-	score += enemy.score_value
-	score_changed.emit(score)
-	var leech: float = current_stats.life_leech_per_kill + current_stats.leech_hp
-	if leech > 0.0:
-		hero.heal(leech)
-		hp_changed.emit(hero.hp, hero.max_hp)
-	if enemy.archetype == Enemy.Archetype.CATHEDRAL_BOSS:
-		_hitstop_timer = 0.05
-		boss_hp_changed.emit(false, 0.0, 1.0, "")
-		for _k in 3:
-			_try_spawn_loot(enemy.position + Vector2(randf_range(-24.0, 24.0), randf_range(-16.0, 16.0)), true, true)
-	else:
-		_try_spawn_loot(enemy.position, false, true)
-	if randf() < current_stats.echo_orb_chance * 0.65:
-		_spawn_echo_orb(enemy.position, Vector2.DOWN.rotated(randf_range(-1.2, 1.2)))
-	enemy.queue_free()
-
-
-func _on_ball_hero_struck(hit_pos: Vector2) -> void:
-	ArenaVfx.spawn_spark_burst(vfx_container, get_tree(), hit_pos, Color(1.0, 0.82, 0.22, 1.0), 8)
-	_shake_strength = maxf(_shake_strength, 3.0)
-	sfx_event.emit("hit")
-	_paddle_bounce_count += 1
-	_deflect_nearby_projectiles()
-	if current_stats.leech_hp > 0.0:
-		var healed: float = hero.heal(current_stats.leech_hp)
-		if healed > 0.5:
-			hp_changed.emit(hero.hp, hero.max_hp)
-			ArenaVfx.spawn_floating_text(vfx_container, "+%d HP" % int(round(healed)), hero.position + Vector2(0.0, -24.0), Color(0.32, 1.0, 0.58, 1.0), 16)
-	var spawn_echo: bool = (current_stats.set_phantom_3 and (_paddle_bounce_count % 4 == 0)) or (randf() < current_stats.echo_orb_chance * 0.45)
-	if spawn_echo:
-		_spawn_echo_orb(ball.position, ball.velocity.rotated(deg_to_rad(randf_range(-24.0, 24.0))))
-
-
-func _on_ball_pit_missed() -> void:
-	ArenaVfx.spawn_floating_text(vfx_container, "PRZEPUSZCZONA!", Vector2(ball.position.x, WALL_BOTTOM - 28.0), Color(1.0, 0.28, 0.36, 1.0), 21)
-	hero.take_damage(10.0 + float(map_num) * 2.0)
-	if hero.hp > 0.0:
-		ball.dock_to_hero(hero)
-		_auto_launch_timer = 0.65
-		phase = Phase.READY
-
-
-func _on_ball_wall_hit(hit_pos: Vector2) -> void:
-	ArenaVfx.spawn_spark_burst(vfx_container, get_tree(), hit_pos, Color(0.85, 0.18, 0.32, 0.9), 4)
-
-
-func _on_enemy_shoot(origin: Vector2, dir: Vector2, dmg: float) -> void:
-	var proj := EnemyProjectile.new()
-	var spd: float = 115.0 if map_num == 1 else clampf(145.0 + float(map_num) * 6.0, 145.0, 220.0)
-	proj.setup(origin, dir * spd, dmg)
-	projectiles_container.add_child(proj)
-
-
-func _trigger_chain_lightning(origin: Vector2, dmg: float) -> void:
-	var candidates: Array[Node2D] = []
-	for child in enemies_container.get_children():
-		var e: Enemy = child as Enemy
-		if e != null and is_instance_valid(e) and not e.is_queued_for_deletion() and e.hp > 0.0 and e.position.distance_to(origin) <= 220.0:
-			candidates.append(e)
-	for child in bricks_container.get_children():
-		var b: Brick = child as Brick
-		if b != null and is_instance_valid(b) and not b.is_queued_for_deletion() and b.brick_type != Brick.BrickType.BUMPER and b.hp > 0.0 and b.position.distance_to(origin) <= 220.0:
-			candidates.append(b)
-	candidates.sort_custom(func(a: Node2D, b: Node2D) -> bool:
-		return a.position.distance_squared_to(origin) < b.position.distance_squared_to(origin)
-	)
-	for i in mini(2, candidates.size()):
-		var target: Node2D = candidates[i]
-		ArenaVfx.spawn_lightning_bolt(vfx_container, get_tree(), origin, target.position)
-		if target is Enemy:
-			var en: Enemy = target as Enemy
-			if en.take_damage(dmg, Vector2.ZERO):
-				_handle_enemy_killed(en)
-		elif target is Brick:
-			var br: Brick = target as Brick
-			if br.take_damage(dmg):
-				_handle_brick_destroyed(br)
-
-
-func _trigger_aoe_nova(center: Vector2, dmg: float, radius: float, col: Color) -> void:
-	sfx_event.emit("explosion")
-	_hitstop_timer = maxf(_hitstop_timer, 0.025)
-	_shake_strength = maxf(_shake_strength, 8.0)
-	ArenaVfx.spawn_nova_ring(vfx_container, center, radius, col)
-	ArenaVfx.spawn_spark_burst(vfx_container, get_tree(), center, col, 16)
-	ArenaVfx.spawn_floating_text(vfx_container, "BUM!", center + Vector2(0.0, -14.0), Color(1.0, 0.72, 0.22, 1.0), 24)
-
-	for child in bricks_container.get_children():
-		var b: Brick = child as Brick
-		if b == null or not is_instance_valid(b) or b.is_queued_for_deletion() or b.brick_type == Brick.BrickType.BUMPER or b.hp <= 0.0:
-			continue
-		if b.position.distance_to(center) <= radius and b.take_damage(dmg):
-			_handle_brick_destroyed(b)
-
-	for child in enemies_container.get_children():
-		var e: Enemy = child as Enemy
-		if e == null or not is_instance_valid(e) or e.is_queued_for_deletion() or e.hp <= 0.0:
-			continue
-		if e.position.distance_to(center) <= radius + e.radius and e.take_damage(dmg, (e.position - center).normalized()):
-			_handle_enemy_killed(e)
-
-
-func _try_spawn_loot(pos: Vector2, guaranteed_magic_or_rare: bool, boosted: bool) -> void:
-	if _drops_spawned_this_map >= MAX_DROPS_PER_MAP:
-		return
-	var mod_loot: float = active_modifier.bonus_loot_chance if active_modifier != null else 0.0
-	var drop_chance: float = minf(0.98, current_stats.loot_chance + mod_loot)
-	var min_rarity: int = ItemData.Rarity.NORMAL
-	if guaranteed_magic_or_rare:
-		drop_chance = 1.0
-		min_rarity = ItemData.Rarity.MAGIC
-	elif boosted:
-		drop_chance = minf(0.55, drop_chance + 0.16)
-	if randf() <= drop_chance:
-		var item: ItemData = LootGenerator.generate_relic(map_num, min_rarity)
-		var drop := LootDrop.new()
-		drop.position = pos
-		drop.setup(item)
-		drops_container.add_child(drop)
-		_drops_spawned_this_map += 1
-
-
 func _draw() -> void:
-	# Dark Tabletop Dungeon Board outer table surface
-	draw_rect(Rect2(0.0, 0.0, ARENA_WIDTH, ARENA_HEIGHT), Color(0.075, 0.065, 0.060, 1.0), true)
+	# Bright Sunny Cartoon Meadow: outer hedge & sunlit inner meadow
+	draw_rect(Rect2(0.0, 0.0, ARENA_WIDTH, ARENA_HEIGHT), MEADOW_BORDER, true)
 	var frame := Rect2(WALL_LEFT, WALL_TOP, WALL_RIGHT - WALL_LEFT, WALL_BOTTOM - WALL_TOP)
-	draw_rect(frame, Color(0.114, 0.125, 0.165, 1.0), true)
+	draw_rect(frame, MEADOW_GRASS, true)
 
-	# Warm dark slate-parchment tiles (#1D202A / #232734) with soft recessed mortar bevels
-	var tile_sz: float = 48.0
-	var first_world_row: int = int(floor((WALL_TOP - world_scroll_y) / tile_sz)) - 1
-	var last_world_row: int = int(ceil((WALL_BOTTOM - world_scroll_y) / tile_sz)) + 1
-	var mortar_col := Color(0.078, 0.082, 0.110, 0.80)
-	var bevel_col := Color(0.220, 0.235, 0.290, 0.20)
-	var crack_col := Color(0.065, 0.070, 0.095, 0.55)
+	# Sunlit lighter grass patches (deterministic)
+	var sunlit_col := Color(0.580, 0.820, 0.435, 0.48)
+	var patches: Array[Array] = [
+		[Vector2(170.0, 185.0), 64.0],
+		[Vector2(690.0, 210.0), 58.0],
+		[Vector2(220.0, 520.0), 72.0],
+		[Vector2(650.0, 540.0), 62.0],
+		[Vector2(430.0, 380.0), 86.0],
+	]
+	for p: Array in patches:
+		draw_circle(p[0] as Vector2, float(p[1]), sunlit_col)
 
-	for row: int in range(first_world_row, last_world_row + 1):
-		var sy: float = float(row) * tile_sz + world_scroll_y
-		if sy + tile_sz < WALL_TOP or sy > WALL_BOTTOM:
-			continue
-		var draw_y: float = maxf(sy, WALL_TOP)
-		var draw_h: float = minf(sy + tile_sz, WALL_BOTTOM) - draw_y
-		if draw_h <= 0.0:
-			continue
-		var x_offset: float = 24.0 if (posmod(row, 2) == 1) else 0.0
-		var col_idx: int = -1
-		var sx: float = WALL_LEFT - x_offset
-		while sx < WALL_RIGHT:
-			col_idx += 1
-			var draw_x: float = maxf(sx, WALL_LEFT)
-			var draw_w: float = minf(sx + tile_sz, WALL_RIGHT) - draw_x
-			if draw_w > 0.0:
-				var h_val: int = posmod(row * 73856093 ^ col_idx * 19349663, 100)
-				var t: float = float(h_val) / 99.0
-				var tile_col := Color(
-					lerpf(0.114, 0.137, t),
-					lerpf(0.125, 0.153, t),
-					lerpf(0.165, 0.204, t),
-					1.0
-				)
-				draw_rect(Rect2(draw_x, draw_y, draw_w, draw_h), tile_col, true)
-				draw_rect(Rect2(draw_x, draw_y, draw_w, draw_h), mortar_col, false, 1.0)
-				if draw_w > 12.0 and draw_h > 12.0:
-					draw_line(Vector2(draw_x + 1.5, draw_y + 1.5), Vector2(draw_x + draw_w - 1.5, draw_y + 1.5), bevel_col, 1.0)
-				if h_val < 12 and draw_w > 24.0 and draw_h > 24.0:
-					var cx: float = draw_x + draw_w * 0.35
-					var cy: float = draw_y + draw_h * 0.38
-					draw_polyline(PackedVector2Array([
-						Vector2(cx, cy),
-						Vector2(cx + 6.0, cy + 5.0),
-						Vector2(cx + 11.0, cy + 3.0),
-					]), crack_col, 1.0, true)
-			sx += tile_sz
+	# Cozy winding dirt trail across the meadow
+	var path_pts := PackedVector2Array([
+		Vector2(430.0, WALL_BOTTOM - 6.0),
+		Vector2(415.0, 560.0),
+		Vector2(455.0, 445.0),
+		Vector2(395.0, 325.0),
+		Vector2(440.0, 210.0),
+		Vector2(430.0, WALL_TOP + 6.0),
+	])
+	draw_polyline(path_pts, Color(BORDER_WARM.r, BORDER_WARM.g, BORDER_WARM.b, 0.35), 54.0, true)
+	draw_polyline(path_pts, DIRT_PATH, 44.0, true)
+	draw_polyline(path_pts, Color(0.910, 0.816, 0.635, 0.65), 24.0, true)
 
-	# Subtle worn burgundy-and-brass central stone runner path
-	var carpet_col := Color(0.196, 0.122, 0.145, 0.88)
-	var carpet_inner := Color(0.228, 0.142, 0.168, 0.82)
-	var brass_trim := Color(0.706, 0.549, 0.278, 0.68)
-	draw_rect(Rect2(344.0, WALL_TOP, 172.0, WALL_BOTTOM - WALL_TOP), carpet_col, true)
-	draw_rect(Rect2(356.0, WALL_TOP, 148.0, WALL_BOTTOM - WALL_TOP), carpet_inner, true)
-	draw_line(Vector2(346.0, WALL_TOP), Vector2(346.0, WALL_BOTTOM), brass_trim, 1.8)
-	draw_line(Vector2(514.0, WALL_TOP), Vector2(514.0, WALL_BOTTOM), brass_trim, 1.8)
-	draw_line(Vector2(352.0, WALL_TOP), Vector2(352.0, WALL_BOTTOM), Color(brass_trim.r, brass_trim.g, brass_trim.b, 0.32), 1.0)
-	draw_line(Vector2(508.0, WALL_TOP), Vector2(508.0, WALL_BOTTOM), Color(brass_trim.r, brass_trim.g, brass_trim.b, 0.32), 1.0)
+	# Deterministic cartoon daisies & clover tufts (NO randf() in _draw)
+	var tuft_col := Color(0.329, 0.569, 0.275, 0.65)
+	var petal_col := Color(0.992, 0.969, 0.914, 0.95)
+	var w_span: int = int(WALL_RIGHT - WALL_LEFT - 28.0)
+	var h_span: int = int(WALL_BOTTOM - WALL_TOP - 28.0)
+	for i: int in 84:
+		var hx: int = posmod(i * 73856093 ^ 19349663, w_span)
+		var hy: int = posmod(i * 83492791 ^ 2971215073, h_span)
+		var px: float = WALL_LEFT + 14.0 + float(hx)
+		var py: float = WALL_TOP + 14.0 + float(hy)
+		draw_line(Vector2(px, py), Vector2(px - 3.5, py - 6.5), tuft_col, 2.0)
+		draw_line(Vector2(px, py), Vector2(px + 3.0, py - 6.0), tuft_col, 2.0)
+		if i % 6 == 0:
+			var fc := Vector2(px + 1.0, py - 8.0)
+			if i % 12 == 0:
+				# Cartoon daisy
+				for k: int in 4:
+					var ang: float = float(k) * PI * 0.5
+					draw_circle(fc + Vector2(cos(ang), sin(ang)) * 2.8, 2.2, petal_col)
+				draw_circle(fc, 2.1, SUNNY_GOLD)
+			else:
+				# Clover tuft / bluebell
+				draw_circle(fc, 2.4, SKY_BLUE)
 
-	# Sculpted dark wood & antique brass border frame along walls
-	var wood_dark := Color(0.118, 0.086, 0.070, 1.0)
-	var wood_mid := Color(0.180, 0.132, 0.104, 0.96)
-	draw_rect(Rect2(0.0, WALL_TOP, WALL_LEFT, WALL_BOTTOM - WALL_TOP), wood_dark, true)
-	draw_rect(Rect2(WALL_RIGHT, WALL_TOP, ARENA_WIDTH - WALL_RIGHT, WALL_BOTTOM - WALL_TOP), wood_dark, true)
-	draw_rect(Rect2(WALL_LEFT - 6.0, WALL_TOP, 6.0, WALL_BOTTOM - WALL_TOP), wood_mid, true)
-	draw_rect(Rect2(WALL_RIGHT, WALL_TOP, 6.0, WALL_BOTTOM - WALL_TOP), wood_mid, true)
-	draw_line(Vector2(WALL_LEFT - 1.0, WALL_TOP), Vector2(WALL_LEFT - 1.0, WALL_BOTTOM), Color(brass_trim.r, brass_trim.g, brass_trim.b, 0.55), 1.2)
-	draw_line(Vector2(WALL_RIGHT + 1.0, WALL_TOP), Vector2(WALL_RIGHT + 1.0, WALL_BOTTOM), Color(brass_trim.r, brass_trim.g, brass_trim.b, 0.55), 1.2)
+	# Warm wooden ranch fence along clearing border
+	draw_rect(frame, OUTLINE_INK, false, 8.0)
+	draw_rect(frame, BORDER_WARM, false, 4.5)
+	draw_rect(frame.grow(-2.5), Color(0.75, 0.60, 0.42, 0.65), false, 1.5)
 
-	# Scrolling stone & brass buttress pillars every 192 px
-	var pillar_step: float = 192.0
-	var p_start: int = int(floor((WALL_TOP - world_scroll_y) / pillar_step)) - 1
-	var p_end: int = int(ceil((WALL_BOTTOM - world_scroll_y) / pillar_step)) + 1
-	for p_idx: int in range(p_start, p_end + 1):
-		var py: float = float(p_idx) * pillar_step + world_scroll_y
-		if py < WALL_TOP - 24.0 or py > WALL_BOTTOM + 24.0:
-			continue
-		var draw_py: float = clampf(py - 16.0, WALL_TOP, WALL_BOTTOM)
-		var draw_ph: float = clampf(py + 16.0, WALL_TOP, WALL_BOTTOM) - draw_py
-		if draw_ph > 2.0:
-			draw_rect(Rect2(0.0, draw_py, WALL_LEFT + 4.0, draw_ph), Color(0.16, 0.14, 0.13, 1.0), true)
-			draw_rect(Rect2(WALL_RIGHT - 4.0, draw_py, ARENA_WIDTH - WALL_RIGHT + 4.0, draw_ph), Color(0.16, 0.14, 0.13, 1.0), true)
-			draw_rect(Rect2(WALL_LEFT - 3.0, draw_py, 7.0, draw_ph), Color(brass_trim.r, brass_trim.g, brass_trim.b, 0.52), false, 1.2)
-			draw_rect(Rect2(WALL_RIGHT - 4.0, draw_py, 7.0, draw_ph), Color(brass_trim.r, brass_trim.g, brass_trim.b, 0.52), false, 1.2)
+	# Fence posts along perimeter
+	for px_post: int in range(int(WALL_LEFT), int(WALL_RIGHT) + 1, 93):
+		draw_circle(Vector2(float(px_post), WALL_TOP), 6.5, OUTLINE_INK)
+		draw_circle(Vector2(float(px_post), WALL_TOP), 4.2, BORDER_WARM)
+		draw_circle(Vector2(float(px_post), WALL_BOTTOM), 6.5, OUTLINE_INK)
+		draw_circle(Vector2(float(px_post), WALL_BOTTOM), 4.2, BORDER_WARM)
+	for py_post: int in range(int(WALL_TOP) + 74, int(WALL_BOTTOM), 74):
+		draw_circle(Vector2(WALL_LEFT, float(py_post)), 6.5, OUTLINE_INK)
+		draw_circle(Vector2(WALL_LEFT, float(py_post)), 4.2, BORDER_WARM)
+		draw_circle(Vector2(WALL_RIGHT, float(py_post)), 6.5, OUTLINE_INK)
+		draw_circle(Vector2(WALL_RIGHT, float(py_post)), 4.2, BORDER_WARM)
 
-	# Warm flickering lantern sconces every 288 px
-	var time_s: float = float(Time.get_ticks_msec()) * 0.006
-	var sconce_step: float = 288.0
-	var s_start: int = int(floor((WALL_TOP - world_scroll_y) / sconce_step)) - 1
-	var s_end: int = int(ceil((WALL_BOTTOM - world_scroll_y) / sconce_step)) + 1
-	var torch_amber := Color(1.0, 0.68, 0.34, 1.0)
-	for s_idx: int in range(s_start, s_end + 1):
-		var sy: float = float(s_idx) * sconce_step + 96.0 + world_scroll_y
-		if sy < WALL_TOP + 6.0 or sy > WALL_BOTTOM - 6.0:
-			continue
-		var flicker: float = 0.88 + 0.12 * sin(time_s + float(s_idx) * 2.1)
-		draw_circle(Vector2(WALL_LEFT + 8.0, sy), 84.0 * flicker, Color(torch_amber.r, torch_amber.g, torch_amber.b, 0.075))
-		draw_circle(Vector2(WALL_LEFT + 4.0, sy), 34.0 * flicker, Color(torch_amber.r, torch_amber.g, torch_amber.b, 0.13))
-		draw_circle(Vector2(WALL_LEFT - 1.0, sy), 4.6 * flicker, torch_amber)
-		draw_circle(Vector2(WALL_LEFT - 1.0, sy), 2.1, Color(1.0, 0.94, 0.74, 0.95))
-		draw_circle(Vector2(WALL_RIGHT - 8.0, sy), 84.0 * flicker, Color(torch_amber.r, torch_amber.g, torch_amber.b, 0.075))
-		draw_circle(Vector2(WALL_RIGHT - 4.0, sy), 34.0 * flicker, Color(torch_amber.r, torch_amber.g, torch_amber.b, 0.13))
-		draw_circle(Vector2(WALL_RIGHT + 1.0, sy), 4.6 * flicker, torch_amber)
-		draw_circle(Vector2(WALL_RIGHT + 1.0, sy), 2.1, Color(1.0, 0.94, 0.74, 0.95))
-
-	# Clean stone room-divider doorways every ROOM_STEP_Y
-	for r_div: int in range(1, total_rooms + 1):
-		var div_screen_y: float = (WALL_TOP - float(r_div) * ROOM_STEP_Y + 64.0) + world_scroll_y
-		if div_screen_y > WALL_TOP - 22.0 and div_screen_y < WALL_BOTTOM + 22.0:
-			var arch_y: float = clampf(div_screen_y, WALL_TOP, WALL_BOTTOM)
-			# Left and right stone doorway jambs
-			draw_rect(Rect2(WALL_LEFT, arch_y - 12.0, 290.0, 20.0), Color(0.14, 0.15, 0.19, 0.92), true)
-			draw_rect(Rect2(WALL_RIGHT - 290.0, arch_y - 12.0, 290.0, 20.0), Color(0.14, 0.15, 0.19, 0.92), true)
-			draw_rect(Rect2(WALL_LEFT, arch_y - 12.0, 290.0, 20.0), Color(brass_trim.r, brass_trim.g, brass_trim.b, 0.45), false, 1.2)
-			draw_rect(Rect2(WALL_RIGHT - 290.0, arch_y - 12.0, 290.0, 20.0), Color(brass_trim.r, brass_trim.g, brass_trim.b, 0.45), false, 1.2)
-			# Central open doorway threshold
-			draw_rect(Rect2(312.0, arch_y - 6.0, 236.0, 10.0), Color(0.20, 0.21, 0.26, 0.65), true)
-			draw_line(Vector2(312.0, arch_y - 6.0), Vector2(548.0, arch_y - 6.0), Color(brass_trim.r, brass_trim.g, brass_trim.b, 0.65), 1.4)
-			draw_line(Vector2(312.0, arch_y + 4.0), Vector2(548.0, arch_y + 4.0), Color(brass_trim.r, brass_trim.g, brass_trim.b, 0.65), 1.4)
-
-	draw_rect(frame, Color(brass_trim.r, brass_trim.g, brass_trim.b, 0.65), false, 1.6)
+	# Sunny gold waypoint ring when exploring toward clicked target
+	if phase == Phase.EXPLORE and _explore_waypoint.is_finite():
+		draw_circle(_explore_waypoint, 13.0, Color(SUNNY_GOLD.r, SUNNY_GOLD.g, SUNNY_GOLD.b, 0.24))
+		draw_arc(_explore_waypoint, 13.0, 0.0, TAU, 24, OUTLINE_INK, 3.6)
+		draw_arc(_explore_waypoint, 13.0, 0.0, TAU, 24, SUNNY_GOLD, 2.0)
+		draw_circle(_explore_waypoint, 3.5, SUNNY_GOLD)
