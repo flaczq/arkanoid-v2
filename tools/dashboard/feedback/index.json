@@ -1,0 +1,52 @@
+{
+  "V1-PADDLE-V1": {
+    "id": "V1-PADDLE-V1",
+    "style_id": "v1_cel2d",
+    "file": "v1_cel2d/paddle_v1.png",
+    "verdict": "like",
+    "note": "",
+    "overlay_file": "",
+    "merged_file": "",
+    "updated_at": "2026-12-19 10:43:18"
+  },
+  "V1-ENEMY-HEAVY-V1": {
+    "id": "V1-ENEMY-HEAVY-V1",
+    "style_id": "v1_cel2d",
+    "file": "v1_cel2d/enemy_heavy_v1.png",
+    "verdict": "like",
+    "note": "",
+    "overlay_file": "",
+    "merged_file": "",
+    "updated_at": "2026-12-19 10:43:20"
+  },
+  "V1-BRICK-NORMAL-V1": {
+    "id": "V1-BRICK-NORMAL-V1",
+    "style_id": "v1_cel2d",
+    "file": "v1_cel2d/brick_normal_v1.png",
+    "verdict": "like",
+    "note": "",
+    "overlay_file": "",
+    "merged_file": "",
+    "updated_at": "2026-12-19 10:43:23"
+  },
+  "S1-ENEMY-HEAVY-V1": {
+    "id": "S1-ENEMY-HEAVY-V1",
+    "style_id": "s1_plank",
+    "file": "s1_plank/enemy_heavy_v1.png",
+    "verdict": "like",
+    "note": "",
+    "overlay_file": "",
+    "merged_file": "",
+    "updated_at": "2026-12-19 10:43:50"
+  },
+  "S1-PADDLE-V2": {
+    "id": "S1-PADDLE-V2",
+    "style_id": "s1_plank",
+    "file": "s1_plank/paddle_v2.png",
+    "verdict": "like",
+    "note": "",
+    "overlay_file": "",
+    "merged_file": "",
+    "updated_at": "2026-12-19 10:43:51"
+  }
+}

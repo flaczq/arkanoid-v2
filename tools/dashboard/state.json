@@ -1,0 +1,85 @@
+{
+  "project": "ARPGnoid v2 — Powrót do Arkanoid Auto-Battler",
+  "current_activity": "Gotowe — czeka na wybór stylu (S1 / S2 / S3)",
+  "updated_at": "2026-12-17 18:10",
+  "tasks": [
+    {
+      "id": "dashboard",
+      "title": "Dashboard projektu na localhost",
+      "detail": "Serwer HTTP http://127.0.0.1:8765 działa na żywo.",
+      "status": "done"
+    },
+    {
+      "id": "normal_pipeline",
+      "title": "Pipeline wycinania tła i map normalnych",
+      "detail": "tools/gen_normals.py gotowy; wygenerowano arena_floor_n.png, brick_n.png, ball_n.png oraz mapy _n.png / _s.png dla prototypów.",
+      "status": "done"
+    },
+    {
+      "id": "proto_s1",
+      "title": "Prototypy Styl 1: Deska z oczami i klocki",
+      "detail": "S1-PADDLE-V1/V2, S1-ENEMY-BASIC-V1/V2, S1-ENEMY-HEAVY-V1 (limit 429 zablokował dalsze iteracje).",
+      "status": "done"
+    },
+    {
+      "id": "proto_s2",
+      "title": "Prototypy Styl 2: Mroczny miecz i mini-rycerze",
+      "detail": "S2-PADDLE-V1/V2, S2-ENEMY-BASIC-V1/V2, S2-ENEMY-HEAVY-V1/V2.",
+      "status": "done"
+    },
+    {
+      "id": "proto_s3",
+      "title": "Prototypy Styl 3: Futurystyczny robot",
+      "detail": "S3-PADDLE-V1/V2, S3-ENEMY-BASIC-V1/V2, S3-ENEMY-HEAVY-V1/V2.",
+      "status": "done"
+    },
+    {
+      "id": "inv_6x5",
+      "title": "Uproszczenie ekwipunku do siatki 6x5",
+      "detail": "Prostokątna siatka 6x5 (16/30 pól na start), pasywne statystyki i synergie sąsiedztwa w czasie rzeczywistym.",
+      "status": "done"
+    },
+    {
+      "id": "arkanoid_core",
+      "title": "Powrót do pętli Arkanoid Auto-Battler",
+      "detail": "4-ścienne odbicia kulki, autonomiczna paletka AI, klocki i strzelający wrogowie (obrażenia tylko z pocisków).",
+      "status": "done"
+    },
+    {
+      "id": "lighting_postfx",
+      "title": "Oświetlenie warstwowe 2D + Post-Processing",
+      "detail": "ArenaLighting (PointLight2D na warstwach 1/2, WorldEnvironment ACES+Glow) i shadery GLSL.",
+      "status": "done"
+    },
+    {
+      "id": "godot_verify",
+      "title": "Weryfikacja w Godot 4.7.2 i zrzuty ekranu",
+      "detail": "0 błędów w logach, poprawna orientacja map normalnych, zweryfikowane S1, S2 i S3.",
+      "status": "done"
+    },
+    {
+      "id": "next_polish",
+      "title": "Dopasowanie tła/UI po wyborze stylu",
+      "detail": "Po wskazaniu ID wybranego stylu: spójna paleta tła, klocków i dźwięki/balans.",
+      "status": "todo"
+    }
+  ],
+  "prototypes": [],
+  "screenshots": [
+    {
+      "file": "godot_s1_plank.png",
+      "label": "Godot 4.7.2 — Styl 1 (S1: Deska z oczami)",
+      "notes": "Oświetlenie warstwowe 2D, fazowane klocki, kulka z PointLight2D i plecak 6x5."
+    },
+    {
+      "file": "godot_s2_dark_sword.png",
+      "label": "Godot 4.7.2 — Styl 2 (S2: Mroczny miecz)",
+      "notes": "Platforma-miecz, mini-rycerze, spadający łup i lecące pociski wroga."
+    },
+    {
+      "file": "godot_s3_robot.png",
+      "label": "Godot 4.7.2 — Styl 3 (S3: Roboty)",
+      "notes": "Dron-paletka i robot bojowy w działaniu."
+    }
+  ]
+}

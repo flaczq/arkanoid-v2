@@ -33,23 +33,78 @@ var gentle_mode: bool = false
 
 var _mark_timer: float = 0.0
 var _patrol_dir: float = 1.0
+var shadow_factor: float = 0.0
+var _reveal_timer: float = 0.0
 
 var _shoot_cd: float = 2.2
 var _telegraph: float = 0.0
-var _boss_pattern: int = 0
+var _telegraph_dir: Vector2 = Vector2.DOWN
+var _telegraph_dur: float = 0.55
 var _flash_timer: float = 0.0
 var _recoil: Vector2 = Vector2.ZERO
 var _facing: Vector2 = Vector2.LEFT
 var _rot_t: float = 0.0
-var _home_pos: Vector2 = Vector2.ZERO
-var _wander_dir: Vector2 = Vector2.RIGHT
-var _wander_timer: float = 0.0
 var _anim_t: float = 0.0
+var _sprite: Sprite2D = null
+
+
+func _ready() -> void:
+	light_mask = 2
+	_sprite = Sprite2D.new()
+	_sprite.light_mask = 2
+	_sprite.visible = false
+	add_child(_sprite)
+
+
+func set_prototype_texture(diffuse: Texture2D, _normal: Texture2D = null, _specular: Texture2D = null, filter_mode: int = CanvasItem.TEXTURE_FILTER_PARENT_NODE) -> void:
+	if _sprite == null:
+		return
+	if diffuse == null:
+		_sprite.texture = null
+		_sprite.material = null
+		_sprite.visible = false
+		queue_redraw()
+		return
+	_sprite.texture = diffuse
+	_sprite.material = null
+	_sprite.texture_filter = filter_mode as CanvasItem.TextureFilter
+	_sprite.visible = true
+	_update_sprite_visual()
+	queue_redraw()
+
+
+func apply_sprite_material(mat: Material) -> void:
+	if _sprite != null:
+		_sprite.material = mat
+
+
+func _update_sprite_visual() -> void:
+	if _sprite == null or not _sprite.visible or _sprite.texture == null:
+		return
+	var tex_w: float = maxf(float(_sprite.texture.get_width()), 1.0)
+	var tex_h: float = maxf(float(_sprite.texture.get_height()), 1.0)
+	var target_sz: float = radius * 2.25
+	var s: float = target_sz / maxf(tex_w, tex_h)
+	_sprite.scale = Vector2(s, s)
+	_sprite.flip_h = _facing.x > 0.05
+	if _flash_timer > 0.0:
+		_sprite.modulate = Color(1.0, 0.92, 0.85, 1.0)
+	else:
+		_sprite.modulate = Color.WHITE.lerp(Color(0.20, 0.26, 0.32, 0.50), shadow_factor)
+
+
+func set_shadow_target(target_shadow: float, delta: float) -> void:
+	if _reveal_timer > 0.0:
+		_reveal_timer = maxf(0.0, _reveal_timer - delta)
+		shadow_factor = lerpf(shadow_factor, 0.0, clampf(delta * 4.5, 0.0, 1.0))
+	else:
+		shadow_factor = lerpf(shadow_factor, clampf(target_shadow, 0.0, 1.0), clampf(delta * 4.5, 0.0, 1.0))
+	_update_sprite_visual()
+	queue_redraw()
 
 
 func set_home_pos(pos: Vector2) -> void:
 	position = pos
-	_home_pos = pos
 
 
 func setup(p_type: Archetype, wave_num: int, p_gentle: bool = false) -> void:
@@ -88,7 +143,7 @@ func setup(p_type: Archetype, wave_num: int, p_gentle: bool = false) -> void:
 			encounter_radius = 104.0
 			max_hp = 22.0 + float(wave_num - 1) * 8.0
 			battle_attack_interval = 2.7
-			battle_damage = float(3 + int((wave_num - 1) / 2))
+			battle_damage = float(3 + int(floor(float(wave_num - 1) * 0.5)))
 			move_speed = 24.0
 			contact_damage = 2.0
 			projectile_damage = 1.0
@@ -136,6 +191,8 @@ func take_damage(amount: float, knock_dir: Vector2) -> bool:
 	final_dmg -= absorbed
 	hp -= final_dmg
 	_flash_timer = 0.10
+	_reveal_timer = 2.4
+	shadow_factor = 0.0
 	if archetype != Archetype.FOX:
 		_recoil = Vector2(knock_dir.x, 0.0).normalized() * 10.0
 	if archetype == Archetype.BOAR_BOSS:
@@ -144,7 +201,7 @@ func take_damage(amount: float, knock_dir: Vector2) -> bool:
 	return hp <= 0.0
 
 
-func step_overworld(delta: float, home_bounds: Rect2) -> void:
+func step_idle_salvo(delta: float, hero_pos: Vector2, bounds: Rect2) -> void:
 	_rot_t += delta * 1.15
 	_anim_t += delta * 4.2
 	if is_marked:
@@ -157,105 +214,58 @@ func step_overworld(delta: float, home_bounds: Rect2) -> void:
 		position += _recoil * delta * 8.0
 		_recoil = _recoil.lerp(Vector2.ZERO, clampf(delta * 12.0, 0.0, 1.0))
 
-	if _home_pos == Vector2.ZERO:
-		_home_pos = position
-
-	_wander_timer -= delta
-	if _wander_timer <= 0.0:
-		_wander_timer = randf_range(1.6, 3.0)
-		var to_home: Vector2 = _home_pos - position
-		if to_home.length() > 16.0:
-			_wander_dir = (to_home.normalized() + Vector2(randf_range(-0.35, 0.35), randf_range(-0.35, 0.35))).normalized()
-		else:
-			_wander_dir = Vector2.from_angle(randf_range(0.0, TAU))
-
-	var pace_spd: float = 14.0
-	var next_pos: Vector2 = position + _wander_dir * pace_spd * delta
-	if next_pos.distance_to(_home_pos) > 20.0:
-		_wander_dir = (_home_pos - position).normalized()
-		next_pos = position + _wander_dir * pace_spd * delta
-
-	if home_bounds.has_area():
-		var pad: float = radius + 4.0
-		next_pos.x = clampf(next_pos.x, home_bounds.position.x + pad, home_bounds.end.x - pad)
-		next_pos.y = clampf(next_pos.y, home_bounds.position.y + pad, home_bounds.end.y - pad)
-
-	position = next_pos
-	if _wander_dir.length_squared() > 0.01:
-		_facing = _wander_dir
-	queue_redraw()
-
-
-func step_enemy(delta: float, hero_pos: Vector2, is_active: bool = true) -> void:
-	_rot_t += delta * 1.15
-	_anim_t += delta * 4.2
-	if is_marked:
-		_mark_timer -= delta
-		if _mark_timer <= 0.0:
-			is_marked = false
-	if _flash_timer > 0.0:
-		_flash_timer = maxf(0.0, _flash_timer - delta)
-	if _recoil.length_squared() > 0.2:
-		position += _recoil * delta * 8.0
-		_recoil = _recoil.lerp(Vector2.ZERO, clampf(delta * 12.0, 0.0, 1.0))
-
-	if not is_active:
-		queue_redraw()
-		return
+	var min_x: float = bounds.position.x + radius + 18.0
+	var max_x: float = bounds.end.x - radius - 18.0
+	if max_x > min_x:
+		var spd: float = maxf(move_speed * 0.28, 10.0)
+		position.x += _patrol_dir * spd * delta
+		if position.x >= max_x:
+			position.x = max_x
+			_patrol_dir = -1.0
+		elif position.x <= min_x:
+			position.x = min_x
+			_patrol_dir = 1.0
 
 	var to_hero: Vector2 = hero_pos - position
-	var dir: Vector2 = to_hero.normalized() if to_hero.length_squared() > 0.01 else Vector2.DOWN
-	_facing = dir
-
-	match archetype:
-		Archetype.FOX:
-			_step_ranged_attack(delta, dir, false, false)
-		Archetype.BADGER:
-			position.x += _patrol_dir * move_speed * delta
-			if position.x >= patrol_max_x:
-				position.x = patrol_max_x
-				_patrol_dir = -1.0
-			elif position.x <= patrol_min_x:
-				position.x = patrol_min_x
-				_patrol_dir = 1.0
-			_step_ranged_attack(delta, dir, false, false)
-		Archetype.BOAR_BOSS:
-			position.x += _patrol_dir * move_speed * delta
-			if position.x >= patrol_max_x:
-				position.x = patrol_max_x
-				_patrol_dir = -1.0
-			elif position.x <= patrol_min_x:
-				position.x = patrol_min_x
-				_patrol_dir = 1.0
-			_step_ranged_attack(delta, dir, true, true)
-
+	_facing = to_hero.normalized() if to_hero.length_squared() > 0.01 else Vector2.DOWN
+	_update_sprite_visual()
 	queue_redraw()
 
 
-func _step_ranged_attack(delta: float, dir: Vector2, is_boss: bool, _unused: bool) -> void:
-	var tel_dur: float = 0.80 if is_boss else 0.62
-	if _telegraph > 0.0:
-		_telegraph -= delta
-		if _telegraph <= 0.0:
-			if is_boss:
-				if _boss_pattern % 2 == 0:
-					for ang_deg: float in [-32.0, -16.0, 0.0, 16.0, 32.0]:
-						shoot_requested.emit(position + dir * radius, dir.rotated(deg_to_rad(ang_deg)), projectile_damage)
-				else:
-					for k in 8:
-						var radial_dir: Vector2 = Vector2.RIGHT.rotated(float(k) * (TAU / 8.0))
-						shoot_requested.emit(position + radial_dir * radius, radial_dir, projectile_damage)
-				_boss_pattern += 1
-				_shoot_cd = 3.2 / maxf(fire_rate_mult, 0.5)
-			else:
-				shoot_requested.emit(position + dir * radius, dir, projectile_damage)
-				var base_cd: float = 3.6 if gentle_mode else randf_range(2.8, 3.8)
-				_shoot_cd = base_cd / maxf(fire_rate_mult, 0.5)
-		return
+func begin_turn_telegraph(duration: float, target_pos: Vector2 = Vector2.ZERO) -> void:
+	_reveal_timer = 2.4
+	shadow_factor = 0.0
+	_telegraph = maxf(0.0, duration)
+	_telegraph_dur = maxf(0.1, duration)
+	if target_pos != Vector2.ZERO:
+		var origin: Vector2 = position + Vector2(0.0, radius * 0.5)
+		var diff: Vector2 = target_pos - origin
+		_telegraph_dir = diff.normalized() if diff.length() > 0.01 else Vector2.DOWN
+		_facing = _telegraph_dir
+	queue_redraw()
 
-	_shoot_cd -= delta
-	if _shoot_cd <= 0.0:
-		_telegraph = tel_dur
+
+func step_telegraph(delta: float) -> void:
+	if _telegraph <= 0.0:
+		return
+	_telegraph = maxf(0.0, _telegraph - delta)
+	queue_redraw()
+
+
+func fire_turn_attack(hero_pos: Vector2) -> void:
+	var origin: Vector2 = position + Vector2(0.0, radius * 0.5)
+	var dir: Vector2 = _telegraph_dir
+	if dir.length_squared() < 0.01:
+		var to_hero: Vector2 = hero_pos - origin
+		dir = to_hero.normalized() if to_hero.length_squared() > 0.01 else Vector2.DOWN
+	_facing = dir
+	if archetype == Archetype.BOAR_BOSS:
+		for ang_deg: float in [-18.0, 0.0, 18.0]:
+			shoot_requested.emit(origin, dir.rotated(deg_to_rad(ang_deg)), projectile_damage)
+	else:
+		shoot_requested.emit(origin, dir, projectile_damage)
+	_telegraph = 0.0
+	queue_redraw()
 
 
 static func draw_animal_sprite(
@@ -567,53 +577,65 @@ static func draw_animal_sprite(
 
 func _draw() -> void:
 	var is_boss: bool = archetype == Archetype.BOAR_BOSS
-	var ring_col: Color = GOLD if is_boss else CRIMSON
 
-	# Visible encounter territory circle styled for bright green grass
-	draw_circle(Vector2.ZERO, encounter_radius, Color(ring_col.r, ring_col.g, ring_col.b, 0.14))
-	draw_arc(Vector2.ZERO, encounter_radius, 0.0, TAU, 48, Color(ring_col.r, ring_col.g, ring_col.b, 0.78 if is_boss else 0.65), 3.0 if is_boss else 2.0)
+	# Soft sunlit grass drop shadow under entity
+	draw_circle(Vector2(2.0, radius * 0.65), radius * 0.72, Color(0.12, 0.24, 0.10, 0.22))
 
-	# Soft sunlit grass drop shadow under animal
-	draw_circle(Vector2(2.0, 19.0), radius * 0.78, Color(0.12, 0.24, 0.10, 0.26))
+	var tel_prog: float = 1.0 - clampf(_telegraph / maxf(_telegraph_dur, 0.1), 0.0, 1.0) if _telegraph > 0.0 else 0.0
+	if _sprite == null or not _sprite.visible:
+		draw_animal_sprite(
+			self,
+			archetype,
+			Vector2.ZERO,
+			1.0,
+			_facing.x <= 0.05,
+			_flash_timer > 0.0,
+			_anim_t,
+			tel_prog
+		)
+	elif tel_prog > 0.0:
+		var warn_r: float = radius + 8.0 + tel_prog * 18.0
+		var warn_a: float = clampf(0.95 - tel_prog * 0.35, 0.25, 0.95)
+		draw_arc(Vector2.ZERO, warn_r, 0.0, TAU, 32, Color(CRIMSON.r, CRIMSON.g, CRIMSON.b, warn_a), 3.0)
+		draw_arc(Vector2.ZERO, warn_r - 4.5, 0.0, TAU, 28, Color(GOLD.r, GOLD.g, GOLD.b, warn_a * 0.65), 1.6)
 
-	var tel_dur: float = 0.80 if is_boss else 0.62
-	var tel_prog: float = 1.0 - clampf(_telegraph / tel_dur, 0.0, 1.0) if _telegraph > 0.0 else 0.0
-	draw_animal_sprite(
-		self,
-		archetype,
-		Vector2.ZERO,
-		1.0,
-		_facing.x <= 0.05,
-		_flash_timer > 0.0,
-		_anim_t,
-		tel_prog
-	)
+	if _telegraph > 0.0:
+		var aim_origin := Vector2(0.0, radius * 0.5)
+		var base_dir: Vector2 = _telegraph_dir.normalized() if _telegraph_dir.length_squared() > 0.01 else Vector2.DOWN
+		var angles: Array[float] = []
+		if is_boss:
+			angles = [-18.0, 0.0, 18.0]
+		else:
+			angles = [0.0]
+		var pulse: float = 0.55 + 0.45 * sin(tel_prog * PI * 4.0)
+		var line_len: float = 420.0
+		var dash_len: float = 14.0
+		var gap_len: float = 10.0
+		var step: float = dash_len + gap_len
+		var crim_col := Color(CRIMSON.r, CRIMSON.g, CRIMSON.b, clampf(0.45 + 0.45 * pulse, 0.35, 0.95))
+		var gold_col := Color(GOLD.r, GOLD.g, GOLD.b, clampf(0.40 + 0.45 * pulse, 0.30, 0.90))
+		for ang_deg: float in angles:
+			var ray_dir: Vector2 = base_dir.rotated(deg_to_rad(ang_deg))
+			var d: float = 0.0
+			var dash_idx: int = 0
+			while d < line_len:
+				var seg_end: float = minf(d + dash_len, line_len)
+				var col: Color = crim_col if (dash_idx % 2 == 0) else gold_col
+				draw_line(aim_origin + ray_dir * d, aim_origin + ray_dir * seg_end, col, 2.2)
+				d += step
+				dash_idx += 1
 
-	# Clean cream-backed cartoon nameplate underneath
-	var tag_text: String = "LIS"
-	if archetype == Archetype.BADGER:
-		tag_text = "BORSUK"
-	elif archetype == Archetype.BOAR_BOSS:
-		tag_text = "KNUR BOSS"
-	var font: Font = ThemeDB.fallback_font
-	if font != null:
-		var fsize: int = 11
-		var text_sz: Vector2 = font.get_string_size(tag_text, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize)
-		var pill_w: float = maxf(46.0, text_sz.x + 14.0)
-		var pill_h: float = 18.0
-		var pill_y: float = radius + 6.0
-		var pill_rect := Rect2(-pill_w * 0.5, pill_y, pill_w, pill_h)
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color(1.0, 0.976, 0.922, 0.95)
-		sb.border_color = GOLD if is_boss else EDGE_COLOR
-		sb.set_border_width_all(2)
-		sb.set_corner_radius_all(7)
-		draw_style_box(sb, pill_rect)
-		draw_string(font, Vector2(-pill_w * 0.5, pill_y + 13.0), tag_text, HORIZONTAL_ALIGNMENT_CENTER, pill_w, fsize, EDGE_COLOR)
+	if shadow_factor > 0.35:
+		var eye_col := Color(1.0, 0.78, 0.22, shadow_factor * 0.85)
+		var eye_y: float = -radius * 0.18
+		var eye_dx: float = radius * 0.26
+		draw_circle(Vector2(-eye_dx, eye_y), 3.2, eye_col)
+		draw_circle(Vector2(eye_dx, eye_y), 3.2, eye_col)
 
-	if not is_boss and hp < max_hp:
+	var hide_hp_bar: bool = shadow_factor > 0.55 and hp >= max_hp
+	if not hide_hp_bar and (hp < max_hp or is_boss):
 		var hp_ratio: float = clampf(hp / maxf(max_hp, 1.0), 0.0, 1.0)
-		var bar_w: float = radius * 1.8
-		draw_rect(Rect2(-bar_w * 0.5, -radius - 10.0, bar_w, 5.5), Color(0.12, 0.10, 0.09, 0.92), true)
-		draw_rect(Rect2(-bar_w * 0.5, -radius - 10.0, bar_w * hp_ratio, 5.5), CRIMSON, true)
-		draw_rect(Rect2(-bar_w * 0.5, -radius - 10.0, bar_w, 5.5), EDGE_COLOR, false, 1.5)
+		var bar_w: float = radius * 1.9
+		draw_rect(Rect2(-bar_w * 0.5, -radius - 12.0, bar_w, 6.0), Color(0.12, 0.10, 0.09, 0.92), true)
+		draw_rect(Rect2(-bar_w * 0.5, -radius - 12.0, bar_w * hp_ratio, 6.0), GOLD if is_boss else CRIMSON, true)
+		draw_rect(Rect2(-bar_w * 0.5, -radius - 12.0, bar_w, 6.0), EDGE_COLOR, false, 1.5)

@@ -166,27 +166,95 @@ static func get_series_bonus_desc(sid: String) -> String:
 
 func get_tooltip_lines() -> PackedStringArray:
 	var lines: PackedStringArray = get_modifier_lines()
-	match slot_type:
-		SlotType.CARROT:
-			lines.append("+1 HP, +2 Szybkość (2s)")
-		SlotType.ROPE:
-			lines.append("+25% Szybkość dziobania (2.5s)")
-		SlotType.WHETSTONE:
-			lines.append("+1 Atak (3s)")
-		SlotType.BUCKLER:
-			lines.append("Blokuje 1 cios (3s)")
-		SlotType.DAGGER:
-			lines.append("Rzut jajkiem (100% Ataku)")
-		SlotType.HERB:
-			lines.append("Leczy +2 HP")
-		SlotType.FLINT:
-			lines.append("+1 Atak (pikantny ogień)")
-		SlotType.RING:
-			lines.append("+1 Atak, +1 Szybkość (2.5s)")
-		SlotType.OFFHAND:
-			if float(modifiers.get("max_hp", 0.0)) > 0.0:
-				lines.append("Blokuje 1 cios (co cykl)")
+	var info: Dictionary = _get_ball_info()
+	lines.append("Kula %s (%d odbić): %s" % [str(info["name"]), int(info["bounces"]), str(info["effect"])])
 	return lines
+
+
+func _get_ball_info() -> Dictionary:
+	match slot_type:
+		SlotType.WEAPON:
+			return {"name": "Ostra", "bounces": 6, "effect": "Wysokie obrażenia", "color": "#F2C740"}
+		SlotType.DAGGER:
+			return {"name": "Ostra", "bounces": 6, "effect": "Przebija 1 wroga", "color": "#F2C740"}
+		SlotType.FLINT:
+			return {"name": "Żar", "bounces": 5, "effect": "Wybuch obszarowy", "color": "#FF732E"}
+		SlotType.WHETSTONE:
+			return {"name": "Kamyk", "bounces": 8, "effect": "Ciężkie uderzenie", "color": "#BFCCE0"}
+		SlotType.ARMOR, SlotType.HELM, SlotType.OFFHAND, SlotType.BUCKLER:
+			return {"name": "Tarczowa", "bounces": 6, "effect": "+1 Tarcza przy strzale", "color": "#52B8FA"}
+		SlotType.BOOTS, SlotType.ROPE, SlotType.CARROT:
+			return {"name": "Szybka", "bounces": 9, "effect": "+25% prędkości lotu", "color": "#61DB75"}
+		SlotType.HERB:
+			return {"name": "Ziołowa", "bounces": 6, "effect": "Leczy +1 HP przy strzale", "color": "#73F2B8"}
+		SlotType.RING:
+			return {"name": "Runiczna", "bounces": 7, "effect": "Przebija 1 wroga", "color": "#C27AFA"}
+	return {"name": "Bazowa", "bounces": 6, "effect": "Standardowe odbicia", "color": "#FAE06B"}
+
+
+func _get_combo_hint() -> String:
+	var base: String = "Sąsiedzi: +20% obr. i +1 odbicie"
+	var pair: String = ""
+	match slot_type:
+		SlotType.WEAPON:
+			pair = "Kamyk / Papryczka / Łapki"
+		SlotType.HELM:
+			pair = "Puchowa Zbroja"
+		SlotType.ARMOR:
+			pair = "Skorupka / Łapki"
+		SlotType.OFFHAND:
+			pair = "Ostroga"
+		SlotType.BOOTS:
+			pair = "Ostroga / Puchowa Zbroja"
+		SlotType.CARROT:
+			pair = "Dżdżownica / Ziarno / Papryczka"
+		SlotType.ROPE:
+			pair = "Marchewka / Gniazdo / Papryczka"
+		SlotType.WHETSTONE:
+			pair = "Ostroga / Papryczka / Jajko"
+		SlotType.BUCKLER:
+			pair = "Kamyk / Ziarno / Papryczka"
+		SlotType.DAGGER:
+			pair = "Kamyk / Papryczka / Ziarno"
+		SlotType.HERB:
+			pair = "Marchewka / Gniazdo / Jajko"
+		SlotType.FLINT:
+			pair = "Ostroga / Kamyk / Jajko"
+		SlotType.RING:
+			pair = "Dowolny sąsiad (+35% mocy)"
+	if pair.is_empty():
+		return base
+	return "%s\nKombo z: %s" % [base, pair]
+
+
+func get_structured_tooltip() -> Dictionary:
+	var stat_rows: Array[Dictionary] = []
+	var stat_defs: Array[Dictionary] = [
+		{"key": "max_hp", "label": "MAX HP", "color": "#2E8B57"},
+		{"key": "attack_damage", "label": "ATAK", "color": "#D9383A"},
+		{"key": "move_speed", "label": "SZYBKOŚĆ", "color": "#2577C8"},
+	]
+	for sd: Dictionary in stat_defs:
+		var k: String = str(sd["key"])
+		if not modifiers.has(k):
+			continue
+		var v: float = float(modifiers[k])
+		if absf(v) < 0.001:
+			continue
+		var iv: int = int(round(v))
+		var sign_str: String = "+" if iv > 0 else ""
+		stat_rows.append({
+			"val": "%s%d" % [sign_str, iv],
+			"label": str(sd["label"]),
+			"color": str(sd["color"]),
+		})
+	return {
+		"rarity_label": get_rarity_label(),
+		"size_label": get_size_label(),
+		"stat_rows": stat_rows,
+		"ball_info": _get_ball_info(),
+		"combo_hint": _get_combo_hint(),
+	}
 
 
 func get_relic_effect_lines() -> PackedStringArray:

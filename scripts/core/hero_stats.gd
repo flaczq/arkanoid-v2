@@ -64,7 +64,7 @@ var relic_combo_ids: Dictionary = {}
 var armor: float = 0.0
 var paddle_width: float = 96.0
 var orb_damage: float = BASE_ATTACK
-var orb_speed: float = 345.0
+var orb_speed: float = 245.0
 var orb_size_mult: float = 1.0
 var crit_chance: float = 0.0
 var crit_mult: float = 1.5
@@ -83,6 +83,10 @@ var has_ram_aegis: bool = false
 
 func get_move_speed_px() -> float:
 	return clampf(move_speed * SPEED_PX_PER_POINT, 28.0, 224.0)
+
+
+func get_paddle_speed_px() -> float:
+	return clampf(210.0 + move_speed * 32.0, 180.0, 620.0)
 
 
 func recalculate(equipped: Dictionary) -> void:
@@ -288,7 +292,9 @@ func recalculate_from_loadout(_gear_slots: Dictionary, placed_items: Array[Dicti
 	attack_interval = clampf(BASE_ATTACK_INTERVAL * pow(0.85, r_quick) - bonus_speed * 0.025, 0.34, 1.15)
 	fire_interval = attack_interval
 
-	orb_damage = attack_damage
+	orb_damage = maxf(1.0, attack_damage)
+	orb_speed = clampf(245.0 + bonus_speed * 14.0, 220.0, 390.0)
+	paddle_width = clampf(126.0 + bonus_hp * 2.5 + (14.0 if has_offhand else 0.0), 108.0, 224.0)
 
 
 func _apply_special_perk(perk: String, perk_seen: Dictionary) -> void:

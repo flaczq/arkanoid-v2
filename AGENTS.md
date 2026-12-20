@@ -5,35 +5,22 @@ Ten plik jest automatycznie ładowany na początku każdego nowego czatu w tym r
 Pełna dokumentacja techniczna, mapa plików i szczegóły mechanik znajdują się w: `docs/PROJECT_STATE.md`.
 
 ## 1. Język i styl pracy
-- **Język komunikacji i UI:** Polski (wszystkie teksty w grze, opisy przedmiotów, umiejętności, komunikaty walki).
-- **Tryb pracy:** Szybki, iteracyjny prototyp w **Godot 4.7.2** (`1280×720`, główna scena `res://scenes/main/Main.tscn`, grafika proceduralna `_draw()` w GDScript). Unikaj nadmiernego rozbudowywania architektury ponad bieżącą potrzebę testową.
+- **Język komunikacji i UI:** Polski (wszystkie teksty w grze, opisy przedmiotów, komunikaty walki).
+- **Tryb pracy:** Szybki, iteracyjny prototyp w **Godot 4.7.2** (`1280×720`, główna scena `res://scenes/main/Main.tscn`).
 - **Weryfikacja zmian:** Po zmianach uruchamiaj projekt przez serwer MCP `godot-ai` (`project_run(mode="main")`), sprawdzaj `logs_read(source="game")` i `logs_read(source="editor")` (0 błędów) oraz wykonuj zrzuty ekranu (`editor_screenshot(source="game")`) do wizualnej weryfikacji, po czym zatrzymuj grę (`project_manage(op="stop")`).
 
 ## 2. Ustalona tożsamość gry (Stan obecny)
-- **Gatunek:** Jasny, kreskówkowy **auto-battler z plecakiem (turowa walka taktyczna)** i spokojną eksploracją polany.
-- **Bohaterka:** **Bojowa Kura** (przerysowana, wielkooka, kreskówkowa).
-- **Przeciwnicy:** Dzikie zwierzęta leśne — **Dziki Lis** (`FOX`), **Leśny Borsuk** (`BADGER`) i **Boss: Dziki Knur** (`BOAR_BOSS`), również w wielkookim stylu kreskówkowym.
-- **Styl wizualny:** **Jasny, ciepły styl bajkowy / kreskówkowy** (*Bright Cozy Cartoon*) — słoneczna zielona łąka, pastelowe niebo, kremowo-drewniane panele (`#F7ECD4` / `#FDF7E9`), ciepłe czekoladowe kontury (`#2C1E16`) i nasycone akcenty.
+- **Gatunek i pętla (Opcja C — Autobonker, *BALL x PIT* × *Backpack Battles*):** zamknięty pokój z klockami i wrogami po lewej, ekwipunek `6×5` po prawej, a po oczyszczeniu pokoju wybór drzwi do kolejnego pokoju.
+- **Faza walki i sterowanie platformą:** platforma-wyrzutnia na dole; gracz celuje myszą i puszcza salwę kulek (metodyczne, wolniejsze tempo turowe; odbicia od wszystkich 4 ścian, kolory kulek zależne od liczby odbić, brak straty życia za dół — obrażenia wyłącznie z ataków/pocisków wrogów). Spadające przedmioty są fizycznie łapane platformą. Ruch platformy `A/D` / `←/→` we wszystkich aktywnych fazach oraz przytrzymanie LPM przy łapaniu i unikach.
+- **Faza plecaka (odblokowana przed strzałem i między pokojami):** spokojne układanie siatki `6×5` (`30` pól; `16` startowych, `+2` po pokoju) i synergii sąsiedztwa przed strzałem (`AIMING`) oraz między pokojami (`INTERMISSION`). Brak górnego paska HUD i paska bossa — żywe HP i tarcza wyświetlane są w panelu ekwipunku po prawej; tooltipy w stylu PoE2 po najechaniu.
+- **Style prototypowe:** główny styl to `v5_paper` (**W5 — Gwasz**, skorygowany kontrast + polubiona platforma/golem z W1). Zachowane wzorce: `W1` (`V1-PADDLE-V1`, `V1-ENEMY-HEAVY-V1`, `V1-BRICK-NORMAL-V1`) i `S1` (`S1-PADDLE-V2`, `S1-ENEMY-HEAVY-V1`). Odrzucone i usunięte: `W6`, reszta `W1`, `W2`, `W3`, `W4`, `S2`, `S3`.
+- **Renderowanie:** czyste, jasne **Unlit 2D** (`Sprite2D`, bez map normalnych, bez `PointLight2D`, bez shaderów post-processingu), drzewa 2.5D rzucające cień na wrogów, czytelne w niskiej rozdzielczości; szczegóły przedmiotów po najechaniu (tooltipy PoE2). Bez dolnego paska podpowiedzi sterowania.
 
-## 3. Kierunki ODRZUCONE (Nie wracaj do nich bez wyraźnej prośby)
-- **NIE** wracaj do ciemnego / mrocznego / „robotycznego” stylu ani do motywu rycerza / katedry.
-- **NIE** wracaj do ręcznego sterowania w stylu *Bionic Commando* (WASD + hak + ręczne ataki).
-- **NIE** rób szybkiej walki w czasie rzeczywistym bez czasu na zastanowienie i konfigurację plecaka.
-- **NIE** kopiuj układu 1:1 z gier Pokémon (ukośne platformy + narożne boxy + okno dialogowe na dole). Obecny ekran walki (`PokemonBattleView`) to **boczna scena bajkowej potyczki** naprzeciw siebie na łące.
+## 3. Kierunki ODRZUCONE
+- **NIE** wracaj do turowej walki z `PokemonBattleView` ani do eksploracji z chodzącą Kurą i sylwetką kury w plecaku.
+- **NIE** dodawaj utraty życia przy dotknięciu dolnej ściany przez kulkę.
 
-## 4. Ustalona pętla rozgrywki
-1. **Eksploracja (`EXPLORE`):** Kura spokojnym tempem sama chodzi po słonecznej polanie (z dymkiem celu nad głową), zbiera leżące przedmioty (krótka pauza `0.50s` przy podniesieniu) i kieruje się do zwierząt. Kliknięcie na polanie pozwala opcjonalnie wskazać jej cel.
-2. **Wejście w walkę (`BATTLE_INTRO` -> `BATTLE_PREP`):** Wejście w okrąg terytorium wroga otwiera boczną scenę potyczki.
-3. **Przygotowanie przed turą (`BATTLE_PREP`):**
-   - Przed **każdą** turą Kury walka czeka na gracza.
-   - Plecak Kury po prawej jest **odblokowany** (`UKŁADANIE`) — gracz może spokojnie czytać opisy i przestawiać konfigurację przedmiotów.
-   - Nad przeciwnikiem widnieje dymek z jego zaplanowanym ruchem na tę turę (np. `Szybkie Ugryzienie: 2 obr.`).
-   - Gracz rozpoczyna turę klikając zielony przycisk **`▶ WALCZ! [Spacja]`** (lub wciskając `Spację`).
-4. **Tura Kury (`BATTLE_PLAYER_TURN`):** Plecak blokuje się (`TURA WALKI 🔒`). Ustawione przedmioty aktywują się po kolei **od lewej do prawej** z podświetleniem kolumny i czytelnym dolnym banerem akcji, a na koniec Kura wykonuje podstawowe dziobnięcie.
-5. **Tura Wroga (`BATTLE_ENEMY_TURN`):** Przeciwnik wykonuje zapowiedzianą wcześniej akcję (ew. blok + obrażenia z uwzględnieniem tarczy / uniku / postawy), po czym gra wraca do `BATTLE_PREP` kolejnej tury.
-6. **Zwycięstwo (`BATTLE_VICTORY`) i Poziom (`INTERMISSION`):** Po pokonaniu wroga Kura leczy się i dostaje przedmiot do schowka. Po pokonaniu wszystkich 3 wrogów na polanie pojawia się wybór 1 z 3 nagród (umiejętność zwierzęca lub ulepszenie przedmiotu) i odblokowują się 2 nowe pola w plecaku Kury.
-
-## 5. Kluczowe kontrakty techniczne
-- **Plecak Kury (`InventorySystem`):** Siatka `7×6` (`42` pola fizyczne, w tym `28` pól w sylwetce kury: `20` startowych + `8` do odblokowania w `UNLOCK_ORDER`). Pola startowe po resecie zawierają `Kogucia Ostroga` `(3, 2)` i `Kamyk do Dzioba` `(4, 2)` (kombo `★ Ostra Ostroga`).
-- **Zapis gry (`SaveManager`):** `SAVE_VERSION = 11` (zapis w `user://arpgnoid_v2_save.json`).
-- **Nazwa klasy widoku walki:** Plik wciąż nazywa się `scripts/entities/pokemon_battle_view.gd` (`class_name PokemonBattleView`), mimo że wizualnie jest już autorską sceną bocznej potyczki.
+## 4. Kluczowe kontrakty techniczne
+- **Plecak (`InventorySystem`):** Siatka `6×5` (`30` pól), `16` pól startowych (`x=1..4, y=1..4`). Start po resecie: miecz/ostroga `(2, 2)` i kamyk `(3, 2)`.
+- **Zapis gry (`SaveManager`):** `SAVE_VERSION = 12` (zapis w `user://arpgnoid_v2_save.json`).
+- **Dashboard projektu:** serwer dashboardu jest domyślnie **wyłączony** (kod zachowany w `tools/dashboard/server.py`, uruchamiany ręcznie na `http://127.0.0.1:8765`, łączy `tools/dashboard/agents/*.json` i `assets/prototypes/*/manifest.json`, z narzędziem do zakreślania Paint zapisującym uwagi w `tools/dashboard/feedback/`).

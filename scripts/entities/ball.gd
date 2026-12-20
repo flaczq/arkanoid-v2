@@ -4,45 +4,45 @@ extends Node2D
 signal brick_hit(brick: Brick, hit_pos: Vector2, damage: float, is_crit: bool)
 signal bumper_hit(brick: Brick, hit_pos: Vector2)
 signal enemy_hit(enemy: Enemy, hit_pos: Vector2, damage: float, is_crit: bool)
-signal hero_struck(hit_pos: Vector2)
 signal wall_hit(hit_pos: Vector2)
-signal pit_missed
+signal expired(ball: Ball)
 
 const INK_COLOR: Color = Color(0.06, 0.07, 0.10, 1.0)
 const CRIMSON: Color = Color(0.95, 0.96, 0.98, 1.0)
 const GOLD: Color = Color(0.95, 0.79, 0.30, 1.0)
-const ECHO_CYAN: Color = Color(0.45, 0.80, 0.98, 1.0)
 
 var bounds_left: float = 22.0
 var bounds_right: float = 838.0
 var bounds_top: float = 68.0
 var bounds_bottom: float = 702.0
 
-var is_docked: bool = true
-var is_intermission: bool = false
-var is_empowered: bool = false
-var is_echo_orb: bool = false
-var echo_lifetime: float = 6.5
-var base_pierce: int = 0
-var pierce_remaining: int = 0
-
-var velocity: Vector2 = Vector2(220.0, -400.0)
 var base_radius: float = 11.0
 var radius: float = 11.0
+var max_bounces: int = 6
+var bounces_left: int = 6
+var ball_kind: String = "basic"
+var splash_radius: float = 0.0
+var core_color: Color = CRIMSON
+var is_expired: bool = false
+var velocity: Vector2 = Vector2.ZERO
+
+var is_empowered: bool = false
+var base_pierce: int = 0
+var pierce_remaining: int = 0
 var speed: float = 460.0
 var damage: float = 14.0
 var crit_chance: float = 0.10
 var crit_mult: float = 1.80
-var core_color: Color = CRIMSON
 
 var _trail: Line2D = null
 var _trail_points: PackedVector2Array = PackedVector2Array()
+var _sprite: Sprite2D = null
+var _has_custom_texture: bool = false
 var _hit_flash: float = 0.0
-var _orbit_angle: float = 0.0
-var _hero_hit_cooldown: float = 0.0
 
 
 func _ready() -> void:
+	light_mask = 2
 	_trail = Line2D.new()
 	_trail.top_level = true
 	_trail.width = 16.0
@@ -55,51 +55,112 @@ func _ready() -> void:
 	_refresh_trail_gradient()
 	add_child(_trail)
 
-
-func setup_echo(p_pos: Vector2, p_dir: Vector2, stats: HeroStats) -> void:
-	is_echo_orb = true
-	is_docked = false
-	is_intermission = false
-	is_empowered = false
-	echo_lifetime = 6.5
-	position = p_pos
-	apply_stats(stats)
-	radius = base_radius * stats.orb_size_mult * 0.82
-	damage = stats.orb_damage * 0.72
-	velocity = p_dir.normalized() * (stats.orb_speed * 1.10)
-	_refresh_trail_gradient()
+	_setup_sprite()
 
 
-func apply_stats(stats: HeroStats) -> void:
-	speed = stats.orb_speed
-	damage = stats.orb_damage * (0.72 if is_echo_orb else 1.0)
+func _setup_sprite() -> void:
+	_sprite = Sprite2D.new()
+	_sprite.light_mask = 2
+	_sprite.texture = _create_ball_diffuse_texture(48)
+	_sprite.visible = true
+	_update_sprite_visual()
+	add_child(_sprite)
+
+
+func set_prototype_texture(diffuse: Texture2D, filter_mode: int = CanvasItem.TEXTURE_FILTER_PARENT_NODE) -> void:
+	if _sprite == null:
+		return
+	if diffuse == null:
+		_has_custom_texture = false
+		_sprite.texture = _create_ball_diffuse_texture(48)
+	else:
+		_has_custom_texture = true
+		_sprite.texture = diffuse
+	_sprite.texture_filter = filter_mode as CanvasItem.TextureFilter
+	_sprite.visible = true
+	_update_sprite_visual()
+	queue_redraw()
+
+
+func _create_ball_diffuse_texture(tex_size: int) -> Texture2D:
+	var img := Image.create(tex_size, tex_size, false, Image.FORMAT_RGBA8)
+	var half: float = float(tex_size) * 0.5
+	var max_r: float = half - 1.5
+	for y in tex_size:
+		for x in tex_size:
+			var dx: float = (float(x) + 0.5) - half
+			var dy: float = (float(y) + 0.5) - half
+			var dist: float = sqrt(dx * dx + dy * dy)
+			if dist <= max_r:
+				var edge_a: float = clampf((max_r - dist) * 1.4, 0.0, 1.0)
+				var shade: float = clampf(1.0 - (dist / max_r) * 0.16, 0.80, 1.0)
+				img.set_pixel(x, y, Color(shade, shade, shade, edge_a))
+			else:
+				img.set_pixel(x, y, Color(0.0, 0.0, 0.0, 0.0))
+	return ImageTexture.create_from_image(img)
+
+
+func get_bounce_power_color() -> Color:
+	if bounces_left >= 5:
+		return Color(0.20, 0.86, 0.96, 1.0) # turkus — pełna moc
+	elif bounces_left >= 3:
+		return Color(0.98, 0.82, 0.22, 1.0) # złoto — średnia moc
+	elif bounces_left == 2:
+		return Color(1.00, 0.48, 0.14, 1.0) # pomarańcz — słabnie
+	return Color(0.96, 0.18, 0.28, 1.0) # karmazyn — ostatnie odbicie
+
+
+func _update_sprite_visual() -> void:
+	if _sprite == null or not _sprite.visible or _sprite.texture == null:
+		return
+	var tex_w: float = maxf(float(_sprite.texture.get_width()), 1.0)
+	var target_d: float = radius * 2.0
+	_sprite.scale = Vector2(target_d / tex_w, target_d / tex_w)
+	var b_col: Color = get_bounce_power_color()
+	var orb_col: Color = GOLD if is_empowered else b_col
+	if _has_custom_texture and not is_empowered:
+		_sprite.modulate = Color.WHITE if _hit_flash > 0.0 else Color.WHITE.lerp(b_col, 0.58)
+	else:
+		_sprite.modulate = Color.WHITE if _hit_flash > 0.0 else orb_col
+
+
+func configure_salvo(spec: Dictionary, stats: HeroStats, origin: Vector2, dir: Vector2, bounds: Rect2) -> void:
+	bounds_left = bounds.position.x
+	bounds_right = bounds.end.x
+	bounds_top = bounds.position.y
+	bounds_bottom = bounds.end.y
+	position = origin
+
+	ball_kind = str(spec.get("kind", "basic"))
+	core_color = spec.get("color", CRIMSON) as Color
+	damage = float(spec.get("damage", stats.orb_damage * float(spec.get("damage_mult", 1.0))))
+	max_bounces = int(spec.get("max_bounces", 6)) + stats.pierce_count
+	bounces_left = max_bounces
+	splash_radius = float(spec.get("splash_radius", 0.0))
+	base_pierce = int(spec.get("pierce", 0)) + stats.pierce_count
+	pierce_remaining = base_pierce
+	speed = stats.orb_speed * float(spec.get("speed_mult", 1.0))
+	var safe_dir: Vector2 = dir.normalized() if dir.length_squared() > 0.001 else Vector2.UP
+	velocity = safe_dir * speed
 	crit_chance = stats.crit_chance
 	crit_mult = stats.crit_mult
-	base_pierce = stats.pierce_count
-	radius = base_radius * stats.orb_size_mult * (0.82 if is_echo_orb else 1.0)
-	if is_echo_orb:
-		core_color = ECHO_CYAN
-	else:
-		match stats.highest_rarity:
-			ItemData.Rarity.NORMAL:
-				core_color = CRIMSON
-			ItemData.Rarity.MAGIC:
-				core_color = Color(0.32, 0.68, 1.0, 1.0)
-			ItemData.Rarity.RARE:
-				core_color = GOLD
-			ItemData.Rarity.UNIQUE:
-				core_color = Color(1.0, 0.44, 0.16, 1.0)
-	if not is_docked and not is_intermission and velocity.length_squared() > 0.01:
-		var spd: float = speed * (1.22 if is_empowered else 1.0)
-		velocity = velocity.normalized() * spd
+	radius = base_radius * stats.orb_size_mult * float(spec.get("size_mult", 1.0))
+	is_empowered = false
+	is_expired = false
+	_hit_flash = 0.0
+
+	_trail_points.clear()
+	if _trail != null:
+		_trail.clear_points()
 	_refresh_trail_gradient()
+	_update_sprite_visual()
 	queue_redraw()
 
 
 func _refresh_trail_gradient() -> void:
 	if _trail == null:
 		return
-	var col: Color = ECHO_CYAN if is_echo_orb else (GOLD if is_empowered else core_color)
+	var col: Color = GOLD if is_empowered else get_bounce_power_color()
 	_trail.width = radius * (1.9 if is_empowered else 1.4)
 	var grad := Gradient.new()
 	grad.set_color(0, Color(col.r, col.g, col.b, 0.0))
@@ -107,89 +168,12 @@ func _refresh_trail_gradient() -> void:
 	_trail.gradient = grad
 
 
-func dock_to_hero(hero: Hero) -> void:
-	is_docked = true
-	is_intermission = false
-	is_empowered = false
-	pierce_remaining = 0
-	position = hero.position + Vector2(0.0, -hero.paddle_height * 0.5 - radius - 4.0)
-	velocity = Vector2.ZERO
-	_trail_points.clear()
-	if _trail != null:
-		_trail.clear_points()
-	_refresh_trail_gradient()
-	queue_redraw()
-
-
-func set_intermission_orbit(active: bool) -> void:
-	is_intermission = active
-	if active:
-		is_docked = false
-		is_empowered = false
-		pierce_remaining = 0
-		_trail_points.clear()
-		if _trail != null:
-			_trail.clear_points()
-	_refresh_trail_gradient()
-
-
-func launch_auto(hero: Hero, target_dir: Vector2) -> void:
-	if not is_docked:
+func step_physics(delta: float, _hero: Hero, bricks: Array, enemies: Array, trees: Array = []) -> void:
+	if is_expired:
 		return
-	is_docked = false
-	is_intermission = false
-	is_empowered = true
-	pierce_remaining = base_pierce
-	var dir: Vector2 = target_dir if target_dir.length_squared() > 0.05 else Vector2.UP
-	if dir.y > -0.35:
-		dir.y = -0.65
-	dir = dir.rotated(randf_range(-0.18, 0.18)).normalized()
-	velocity = dir * (speed * 1.02)
-	hero.trigger_strike_arc(dir)
-	_refresh_trail_gradient()
-
-
-func apply_master_parry(hero: Hero, pierce_bonus: int) -> void:
-	is_empowered = true
-	pierce_remaining = 1 + pierce_bonus
-	_hero_hit_cooldown = 0.22
-	_hit_flash = 0.12
-	var aim: Vector2 = hero.get_velocity_dir()
-	if aim.length_squared() < 0.05:
-		aim = hero.facing_dir
-	if aim.length_squared() < 0.05:
-		aim = Vector2.UP
-	aim = aim.normalized()
-	velocity = aim * (speed * 1.38)
-	hero.trigger_parry_arc(aim)
-	_refresh_trail_gradient()
-	queue_redraw()
-
-
-func step_physics(delta: float, hero: Hero, bricks: Array, enemies: Array) -> void:
-	if is_echo_orb:
-		echo_lifetime -= delta
-		if echo_lifetime <= 0.0:
-			queue_free()
-			return
-		modulate.a = clampf(echo_lifetime / 1.2, 0.0, 0.88)
 
 	if _hit_flash > 0.0:
 		_hit_flash = maxf(0.0, _hit_flash - delta)
-	if _hero_hit_cooldown > 0.0:
-		_hero_hit_cooldown = maxf(0.0, _hero_hit_cooldown - delta)
-
-	if is_intermission:
-		_orbit_angle += delta * 2.4
-		position = hero.position + Vector2(cos(_orbit_angle), sin(_orbit_angle)) * (hero.paddle_width * 0.45 + 14.0)
-		_update_trail()
-		queue_redraw()
-		return
-
-	if is_docked:
-		position = hero.position + Vector2(0.0, -hero.paddle_height * 0.5 - radius - 4.0)
-		queue_redraw()
-		return
 
 	var total_dist: float = velocity.length() * delta
 	var max_step: float = maxf(radius * 0.42, 3.0)
@@ -199,47 +183,71 @@ func step_physics(delta: float, hero: Hero, bricks: Array, enemies: Array) -> vo
 	for _i in steps:
 		position += velocity * sub_dt
 
-		# 3-Wall bounces + bottom pit miss
+		# 4-Wall bounces (no HP loss at bottom)
+		var bounced_wall: bool = false
 		if position.x - radius <= bounds_left:
 			position.x = bounds_left + radius
 			velocity.x = absf(velocity.x)
 			wall_hit.emit(position)
+			bounced_wall = true
 		elif position.x + radius >= bounds_right:
 			position.x = bounds_right - radius
 			velocity.x = -absf(velocity.x)
 			wall_hit.emit(position)
+			bounced_wall = true
 
 		if position.y - radius <= bounds_top:
 			position.y = bounds_top + radius
 			velocity.y = absf(velocity.y)
 			wall_hit.emit(position)
-		elif position.y - radius > bounds_bottom:
-			if is_echo_orb:
-				queue_free()
-				return
-			pit_missed.emit()
-			break
+			bounced_wall = true
+		elif position.y + radius >= bounds_bottom:
+			position.y = bounds_bottom - radius
+			velocity.y = -absf(velocity.y)
+			wall_hit.emit(position)
+			bounced_wall = true
 
-		# Paddle deflection
-		if _hero_hit_cooldown <= 0.0 and velocity.y > 0.0:
-			var p_rect: Rect2 = hero.get_paddle_rect()
-			if _circle_intersects_rect(position, radius, p_rect):
-				var hit_norm: float = clampf((position.x - hero.position.x) / maxf(hero.paddle_width * 0.5, 10.0), -1.0, 1.0)
-				var angle: float = hit_norm * deg_to_rad(60.0) + clampf(hero.velocity_x / 900.0, -0.22, 0.22)
-				var new_dir: Vector2 = Vector2.UP.rotated(clampf(angle, -1.12, 1.12)).normalized()
-				position.y = p_rect.position.y - radius - 1.5
-				is_empowered = true
-				pierce_remaining = base_pierce
-				velocity = new_dir * (speed * 1.05)
-				_hero_hit_cooldown = 0.14
+		if bounced_wall:
+			_enforce_min_vertical_angle()
+			bounces_left -= 1
+			_refresh_trail_gradient()
+			_update_sprite_visual()
+			if bounces_left <= 0:
+				is_expired = true
+				expired.emit(self)
+				break
+
+		# Tree trunk circular collisions
+		var hit_something: bool = false
+		for t_variant in trees:
+			var tree: ForestTree = t_variant as ForestTree
+			if tree == null or not is_instance_valid(tree):
+				continue
+			var hit_r: float = tree.trunk_radius + radius
+			var t_diff: Vector2 = position - tree.position
+			if t_diff.length_squared() <= hit_r * hit_r:
+				var n: Vector2 = t_diff.normalized() if t_diff.length_squared() > 0.01 else Vector2.UP
+				position = tree.position + n * (hit_r + 1.5)
+				velocity = velocity.bounce(n).normalized() * speed
+				_enforce_min_vertical_angle(speed)
 				_hit_flash = 0.08
-				hero.trigger_strike_arc(new_dir)
+				bounces_left -= 1
 				_refresh_trail_gradient()
-				if not is_echo_orb:
-					hero_struck.emit(position)
+				_update_sprite_visual()
+				tree.on_ball_nearby()
+				wall_hit.emit(position)
+				if bounces_left <= 0:
+					is_expired = true
+					expired.emit(self)
+				hit_something = true
+				break
+
+		if is_expired:
+			break
+		if hit_something:
+			continue
 
 		# Enemy circle collisions
-		var hit_something: bool = false
 		for e_variant in enemies:
 			var enemy: Enemy = e_variant as Enemy
 			if enemy == null or not is_instance_valid(enemy) or enemy.hp <= 0.0:
@@ -254,15 +262,23 @@ func step_physics(delta: float, hero: Hero, bricks: Array, enemies: Array) -> vo
 				else:
 					position = enemy.position + n * (hit_r + 1.5)
 					velocity = velocity.bounce(n).normalized() * speed
+					_enforce_min_vertical_angle(speed)
 				var is_crit: bool = randf() < crit_chance
 				var dmg: float = damage * (1.35 if is_empowered else 1.0) * (crit_mult if is_crit else 1.0)
 				is_empowered = false
 				_hit_flash = 0.09
-				_refresh_trail_gradient()
 				enemy_hit.emit(enemy, position, dmg, is_crit)
+				bounces_left -= 1
+				_refresh_trail_gradient()
+				_update_sprite_visual()
+				if bounces_left <= 0:
+					is_expired = true
+					expired.emit(self)
 				hit_something = true
 				break
 
+		if is_expired:
+			break
 		if hit_something:
 			continue
 
@@ -291,11 +307,20 @@ func step_physics(delta: float, hero: Hero, bricks: Array, enemies: Array) -> vo
 				var dmg: float = damage * (1.35 if is_empowered else 1.0) * (crit_mult if is_crit else 1.0)
 				is_empowered = false
 				_hit_flash = 0.09
-				_refresh_trail_gradient()
 				brick_hit.emit(brick, position, dmg, is_crit)
+				bounces_left -= 1
+				_refresh_trail_gradient()
+				_update_sprite_visual()
+				if bounces_left <= 0:
+					is_expired = true
+					expired.emit(self)
 				break
 
+		if is_expired:
+			break
+
 	_update_trail()
+	_update_sprite_visual()
 	queue_redraw()
 
 
@@ -326,10 +351,15 @@ func _resolve_brick_bounce(rect: Rect2) -> void:
 		else:
 			velocity.y = absf(velocity.y) if diff.y > 0.0 else -absf(velocity.y)
 
-	if absf(velocity.y) < speed * 0.20:
+	_enforce_min_vertical_angle(speed)
+
+
+func _enforce_min_vertical_angle(target_speed: float = -1.0) -> void:
+	var spd: float = target_speed if target_speed > 0.0 else maxf(velocity.length(), speed)
+	if absf(velocity.y) < speed * 0.24:
 		var sign_y: float = -1.0 if velocity.y <= 0.0 else 1.0
-		velocity.y = sign_y * speed * 0.22
-	velocity = velocity.normalized() * speed
+		velocity.y = sign_y * speed * 0.24
+	velocity = velocity.normalized() * spd
 
 
 func _update_trail() -> void:
@@ -342,8 +372,19 @@ func _update_trail() -> void:
 
 
 func _draw() -> void:
-	var orb_col: Color = ECHO_CYAN if is_echo_orb else (GOLD if is_empowered else Color(0.95, 0.96, 0.98, 1.0))
-	draw_circle(Vector2.ZERO, radius + 3.5, Color(orb_col.r, orb_col.g, orb_col.b, 0.22))
+	var orb_col: Color = GOLD if is_empowered else get_bounce_power_color()
+	draw_circle(Vector2.ZERO, radius + 4.5, Color(orb_col.r, orb_col.g, orb_col.b, 0.28))
 	draw_circle(Vector2.ZERO, radius + 1.5, INK_COLOR)
-	var fill_col: Color = Color.WHITE if _hit_flash > 0.0 else orb_col
-	draw_circle(Vector2.ZERO, radius, fill_col)
+	if _sprite == null or not _sprite.visible:
+		var fill_col: Color = Color.WHITE if _hit_flash > 0.0 else orb_col
+		draw_circle(Vector2.ZERO, radius, fill_col)
+	draw_arc(Vector2.ZERO, maxf(radius - 0.6, 1.0), 0.0, TAU, 24, orb_col, 2.5)
+
+	var font: Font = ThemeDB.fallback_font
+	if font != null and bounces_left > 0:
+		var txt: String = str(bounces_left)
+		var fsize: int = 11
+		var str_w: float = maxf(16.0, radius * 2.0)
+		var pos := Vector2(-str_w * 0.5, float(fsize) * 0.36)
+		draw_string(font, pos + Vector2(1.0, 1.0), txt, HORIZONTAL_ALIGNMENT_CENTER, str_w, fsize, INK_COLOR)
+		draw_string(font, pos, txt, HORIZONTAL_ALIGNMENT_CENTER, str_w, fsize, Color.WHITE)

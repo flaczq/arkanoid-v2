@@ -1,0 +1,23 @@
+{
+  "id": "godot_cleanup",
+  "name": "Godot • W5 + Opcja C",
+  "order": 3,
+  "status": "done",
+  "phase": "Zweryfikowano (0 błędów)",
+  "task": "Domyślny styl W5 z poprawionym kontrastem, odblokowany plecak przed strzałem (USTAW I CELUJ), ruch platformy A/D i uniki LPM, linie celowania wrogów.",
+  "waiting_for": "Test balansu i tempa tury",
+  "accent": "#22c55e",
+  "images": [
+    {
+      "id": "GODOT-W5-OPT-C",
+      "style_id": "godot",
+      "role": "screenshot",
+      "role_label": "Zrzut z gry",
+      "name": "W5 w grze (salwa + plecak)",
+      "version": 2,
+      "is_latest": true,
+      "file": "godot_w5_option_c.png",
+      "notes": "Salwa w locie: kontrast W5, platforma i golem z W1, blokada plecaka podczas lotu kulek."
+    }
+  ]
+}

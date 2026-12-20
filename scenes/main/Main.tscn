@@ -40,72 +40,11 @@ stretch = true
 
 [node name="ArenaViewport" type="SubViewport" parent="RootHBox/ArenaHost/SubViewportContainer"]
 handle_input_locally = false
+use_hdr_2d = false
 size = Vector2i(860, 720)
 render_target_update_mode = 4
 
 [node name="Arena" parent="RootHBox/ArenaHost/SubViewportContainer/ArenaViewport" instance=ExtResource("2_arena")]
-
-[node name="TopHud" type="PanelContainer" parent="RootHBox/ArenaHost"]
-layout_mode = 0
-offset_left = 22.0
-offset_top = 12.0
-offset_right = 838.0
-offset_bottom = 58.0
-mouse_filter = 2
-
-[node name="HudHBox" type="HBoxContainer" parent="RootHBox/ArenaHost/TopHud"]
-layout_mode = 2
-mouse_filter = 2
-theme_override_constants/separation = 16
-
-[node name="MapLabel" type="Label" parent="RootHBox/ArenaHost/TopHud/HudHBox"]
-layout_mode = 2
-size_flags_horizontal = 3
-theme_override_colors/font_color = Color(0.173, 0.118, 0.086, 1)
-theme_override_font_sizes/font_size = 18
-text = "POLANA 1"
-
-[node name="TargetsLabel" type="Label" parent="RootHBox/ArenaHost/TopHud/HudHBox"]
-layout_mode = 2
-size_flags_horizontal = 3
-horizontal_alignment = 1
-theme_override_colors/font_color = Color(0.173, 0.118, 0.086, 1)
-theme_override_font_sizes/font_size = 18
-text = "WROGOWIE: 5"
-
-[node name="HpLabel" type="Label" parent="RootHBox/ArenaHost/TopHud/HudHBox"]
-layout_mode = 2
-size_flags_horizontal = 3
-horizontal_alignment = 2
-theme_override_colors/font_color = Color(0.173, 0.118, 0.086, 1)
-theme_override_font_sizes/font_size = 18
-text = "100/100"
-
-[node name="BossBarPanel" type="PanelContainer" parent="RootHBox/ArenaHost"]
-visible = false
-layout_mode = 0
-offset_left = 180.0
-offset_top = 72.0
-offset_right = 680.0
-offset_bottom = 120.0
-mouse_filter = 2
-
-[node name="VBox" type="VBoxContainer" parent="RootHBox/ArenaHost/BossBarPanel"]
-layout_mode = 2
-mouse_filter = 2
-theme_override_constants/separation = 4
-
-[node name="BossNameLabel" type="Label" parent="RootHBox/ArenaHost/BossBarPanel/VBox"]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.859, 0.267, 0.275, 1)
-theme_override_font_sizes/font_size = 16
-text = "BOSS: DZIKI KNUR"
-horizontal_alignment = 1
-
-[node name="BossHpBar" type="ProgressBar" parent="RootHBox/ArenaHost/BossBarPanel/VBox"]
-custom_minimum_size = Vector2(0, 12)
-layout_mode = 2
-show_percentage = false
 
 [node name="IntermissionOverlay" type="PanelContainer" parent="RootHBox/ArenaHost"]
 visible = false
@@ -124,7 +63,7 @@ alignment = 1
 layout_mode = 2
 theme_override_colors/font_color = Color(0.173, 0.118, 0.086, 1)
 theme_override_font_sizes/font_size = 26
-text = "POLANA 1 OCZYSZCZONA"
+text = "POKÓJ 1 OCZYSZCZONY"
 horizontal_alignment = 1
 
 [node name="SubLabel" type="Label" parent="RootHBox/ArenaHost/IntermissionOverlay/VBox"]
@@ -316,14 +255,14 @@ alignment = 1
 layout_mode = 2
 theme_override_colors/font_color = Color(0.859, 0.267, 0.275, 1)
 theme_override_font_sizes/font_size = 40
-text = "KURA POLEGŁA!"
+text = "PORAŻKA!"
 horizontal_alignment = 1
 
 [node name="StatsLabel" type="Label" parent="RootHBox/ArenaHost/GameOverOverlay/Center/GameOverCard/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.173, 0.118, 0.086, 1)
 theme_override_font_sizes/font_size = 22
-text = "Polana: 1   •   Wynik: 0"
+text = "Pokój: 1   •   Wynik: 0"
 horizontal_alignment = 1
 
 [node name="RestartButton" type="Button" parent="RootHBox/ArenaHost/GameOverOverlay/Center/GameOverCard/VBox"]
@@ -333,6 +272,78 @@ theme_override_colors/font_color = Color(0.173, 0.118, 0.086, 1)
 theme_override_colors/font_hover_color = Color(0.173, 0.118, 0.086, 1)
 theme_override_colors/font_pressed_color = Color(0.173, 0.118, 0.086, 1)
 text = "ZAGRAJ PONOWNIE"
+
+[node name="VictoryOverlay" type="ColorRect" parent="RootHBox/ArenaHost"]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 0
+color = Color(0.12, 0.09, 0.06, 0.62)
+
+[node name="Center" type="CenterContainer" parent="RootHBox/ArenaHost/VictoryOverlay"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="VictoryCard" type="PanelContainer" parent="RootHBox/ArenaHost/VictoryOverlay/Center"]
+custom_minimum_size = Vector2(450, 270)
+layout_mode = 2
+
+[node name="VBox" type="VBoxContainer" parent="RootHBox/ArenaHost/VictoryOverlay/Center/VictoryCard"]
+layout_mode = 2
+theme_override_constants/separation = 14
+alignment = 1
+
+[node name="TitleLabel" type="Label" parent="RootHBox/ArenaHost/VictoryOverlay/Center/VictoryCard/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.788, 0.541, 0.071, 1)
+theme_override_font_sizes/font_size = 38
+text = "ZWYCIĘSTWO!"
+horizontal_alignment = 1
+
+[node name="SubtitleLabel" type="Label" parent="RootHBox/ArenaHost/VictoryOverlay/Center/VictoryCard/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.173, 0.118, 0.086, 1)
+theme_override_font_sizes/font_size = 18
+text = "Poziom 1: Leśna Polana ukończony!"
+horizontal_alignment = 1
+
+[node name="StatsLabel" type="Label" parent="RootHBox/ArenaHost/VictoryOverlay/Center/VictoryCard/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.173, 0.118, 0.086, 1)
+theme_override_font_sizes/font_size = 16
+text = "Pokoje: 3/3   •   Wynik: 0
+HP: 0/0   •   Aktywne komba: 0   •   Przedmioty: 0"
+horizontal_alignment = 1
+
+[node name="ButtonsHBox" type="HBoxContainer" parent="RootHBox/ArenaHost/VictoryOverlay/Center/VictoryCard/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 14
+alignment = 1
+
+[node name="PlayAgainButton" type="Button" parent="RootHBox/ArenaHost/VictoryOverlay/Center/VictoryCard/VBox/ButtonsHBox"]
+layout_mode = 2
+focus_mode = 0
+theme_override_colors/font_color = Color(0.173, 0.118, 0.086, 1)
+theme_override_colors/font_hover_color = Color(0.173, 0.118, 0.086, 1)
+theme_override_colors/font_pressed_color = Color(0.173, 0.118, 0.086, 1)
+text = "ZAGRAJ PONOWNIE"
+
+[node name="EndlessButton" type="Button" parent="RootHBox/ArenaHost/VictoryOverlay/Center/VictoryCard/VBox/ButtonsHBox"]
+layout_mode = 2
+focus_mode = 0
+theme_override_colors/font_color = Color(0.173, 0.118, 0.086, 1)
+theme_override_colors/font_hover_color = Color(0.173, 0.118, 0.086, 1)
+theme_override_colors/font_pressed_color = Color(0.173, 0.118, 0.086, 1)
+text = "TRYB NIESKOŃCZONY"
 
 [node name="InventoryPanel" type="PanelContainer" parent="RootHBox"]
 custom_minimum_size = Vector2(420, 720)
@@ -347,44 +358,6 @@ offset_right = 1268.0
 offset_bottom = 708.0
 theme_override_constants/separation = 6
 alignment = 2
-
-[node name="StanceAggroBtn" type="Button" parent="ControlsBar"]
-custom_minimum_size = Vector2(46, 38)
-layout_mode = 2
-tooltip_text = "Agresywny (+20% Atak)"
-focus_mode = 0
-theme_override_colors/font_color = Color(0.173, 0.118, 0.086, 1)
-theme_override_colors/font_hover_color = Color(0.173, 0.118, 0.086, 1)
-theme_override_colors/font_pressed_color = Color(0.173, 0.118, 0.086, 1)
-theme_override_font_sizes/font_size = 16
-text = "⚔"
-
-[node name="StanceBalBtn" type="Button" parent="ControlsBar"]
-custom_minimum_size = Vector2(46, 38)
-layout_mode = 2
-tooltip_text = "Zbalansowany"
-focus_mode = 0
-theme_override_colors/font_color = Color(0.173, 0.118, 0.086, 1)
-theme_override_colors/font_hover_color = Color(0.173, 0.118, 0.086, 1)
-theme_override_colors/font_pressed_color = Color(0.173, 0.118, 0.086, 1)
-theme_override_font_sizes/font_size = 16
-text = "⚖"
-
-[node name="StanceDefBtn" type="Button" parent="ControlsBar"]
-custom_minimum_size = Vector2(46, 38)
-layout_mode = 2
-tooltip_text = "Defensywny (-35% obr.)"
-focus_mode = 0
-theme_override_colors/font_color = Color(0.173, 0.118, 0.086, 1)
-theme_override_colors/font_hover_color = Color(0.173, 0.118, 0.086, 1)
-theme_override_colors/font_pressed_color = Color(0.173, 0.118, 0.086, 1)
-theme_override_font_sizes/font_size = 16
-text = "🛡"
-
-[node name="Spacer" type="Control" parent="ControlsBar"]
-custom_minimum_size = Vector2(14, 0)
-layout_mode = 2
-mouse_filter = 2
 
 [node name="Speed1xBtn" type="Button" parent="ControlsBar"]
 custom_minimum_size = Vector2(56, 38)
@@ -472,3 +445,35 @@ theme_override_colors/font_color = Color(0.173, 0.118, 0.086, 1)
 theme_override_colors/font_hover_color = Color(0.173, 0.118, 0.086, 1)
 theme_override_colors/font_pressed_color = Color(0.173, 0.118, 0.086, 1)
 text = "NOWA GRA"
+
+[node name="StyleSwitcher" type="HBoxContainer" parent="RootHBox/ArenaHost"]
+layout_mode = 0
+offset_left = 12.0
+offset_top = 682.0
+offset_right = 122.0
+offset_bottom = 712.0
+theme_override_constants/separation = 4
+
+[node name="S1Btn" type="Button" parent="RootHBox/ArenaHost/StyleSwitcher"]
+custom_minimum_size = Vector2(30, 28)
+layout_mode = 2
+tooltip_text = "Styl S1: Drewniana Kładka"
+focus_mode = 0
+theme_override_font_sizes/font_size = 12
+text = "S1"
+
+[node name="W1Btn" type="Button" parent="RootHBox/ArenaHost/StyleSwitcher"]
+custom_minimum_size = Vector2(32, 28)
+layout_mode = 2
+tooltip_text = "W1: Cel 2D"
+focus_mode = 0
+theme_override_font_sizes/font_size = 12
+text = "W1"
+
+[node name="W5Btn" type="Button" parent="RootHBox/ArenaHost/StyleSwitcher"]
+custom_minimum_size = Vector2(32, 28)
+layout_mode = 2
+tooltip_text = "W5: Gwasz"
+focus_mode = 0
+theme_override_font_sizes/font_size = 12
+text = "W5"

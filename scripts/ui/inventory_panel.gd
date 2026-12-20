@@ -28,11 +28,27 @@ var gear_slots_ui: Dictionary = {} # gear_key -> ItemSlot
 var stash_slots: Array[ItemSlot] = []
 
 var _grid_header: Label = null
+var _room_badge: Label = null
+var _grid_box: PanelContainer = null
+var _intro_banner: PanelContainer = null
+var _intro_focus_active: bool = false
 var _stash_header: Label = null
 var _trash_slot: ItemSlot = null
 var _tags_flow: HFlowContainer = null
 var _stat_tiles: Dictionary = {}
 var _interaction_locked: bool = false
+
+# Live vitals & stat delta flashes / drag preview
+var _has_live_vitals: bool = false
+var _live_cur_hp: float = 0.0
+var _live_max_hp: float = 0.0
+var _live_shield_hp: int = 0
+var _has_prev_stats: bool = false
+var _prev_stat_totals: Dictionary = {}
+var _stat_flash_timers: Dictionary = {}
+var _stat_flash_colors: Dictionary = {}
+var _last_bonus_ints: Dictionary = {}
+var _drag_preview_deltas: Dictionary = {}
 
 # Unified click-or-drag hold state
 var _held_item: ItemData = null
@@ -88,7 +104,20 @@ class DragGhost extends Control:
 func _init() -> void:
 	focus_mode = Control.FOCUS_NONE
 	custom_minimum_size = Vector2(420.0, 720.0)
+	_apply_panel_background()
 
+
+func _apply_panel_background() -> void:
+	var bg_tex: Texture2D = _load_inventory_bg()
+	if bg_tex != null:
+		var tex_sb := StyleBoxTexture.new()
+		tex_sb.texture = bg_tex
+		tex_sb.content_margin_left = 13
+		tex_sb.content_margin_right = 13
+		tex_sb.content_margin_top = 10
+		tex_sb.content_margin_bottom = 52
+		add_theme_stylebox_override("panel", tex_sb)
+		return
 	var panel_sb := StyleBoxFlat.new()
 	panel_sb.bg_color = PANEL_BG
 	panel_sb.border_color = INK_COLOR
@@ -100,12 +129,28 @@ func _init() -> void:
 	add_theme_stylebox_override("panel", panel_sb)
 
 
+func _load_inventory_bg() -> Texture2D:
+	var res_path: String = "res://assets/ui/inventory_bg.png"
+	if ResourceLoader.exists(res_path):
+		var loaded: Variant = load(res_path)
+		if loaded is Texture2D:
+			return loaded as Texture2D
+	var abs_path: String = ProjectSettings.globalize_path(res_path)
+	if FileAccess.file_exists(abs_path):
+		var img := Image.load_from_file(abs_path)
+		if img != null and not img.is_empty():
+			return ImageTexture.create_from_image(img)
+	return null
+
+
 func has_held_item() -> bool:
 	return _held_item != null
 
 
 func set_interaction_locked(locked: bool) -> void:
 	_interaction_locked = locked
+	modulate = Color(0.84, 0.82, 0.78, 1.0) if locked else Color.WHITE
+	_refresh_grid_header()
 	if locked:
 		cancel_held_item()
 		slot_item_unhovered.emit()
@@ -116,7 +161,7 @@ func cancel_held_item() -> void:
 		return
 	_held_item.rotation = _held_origin_rot
 	if _held_origin_kind == "grid":
-		if not inventory_system.is_backpack_locked() and bool(inventory_system.can_place_on_grid(_held_item, _held_origin_pos, null).get("valid", false)):
+		if bool(inventory_system.can_place_on_grid(_held_item, _held_origin_pos, null).get("valid", false)):
 			var swapped: ItemData = inventory_system.place_on_grid(_held_item, _held_origin_pos)
 			if swapped != null:
 				inventory_system.add_to_stash(swapped)
@@ -124,16 +169,28 @@ func cancel_held_item() -> void:
 			inventory_system.add_to_stash(_held_item)
 	elif _held_origin_kind == "stash":
 		inventory_system.place_in_stash_slot(_held_item, _held_origin_stash_idx)
-	elif _held_origin_kind == "gear":
-		inventory_system.equip_gear(_held_item)
 	_clear_held()
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if _held_item != null and _drag_ghost != null:
 		_drag_ghost.global_position = get_global_mouse_position() - _drag_ghost.size * 0.5
 		if not _is_dragging and get_global_mouse_position().distance_to(_press_mouse_pos) > 8.0:
 			_is_dragging = true
+	if not _stat_flash_timers.is_empty():
+		var expired: Array[String] = []
+		for key: String in _stat_flash_timers.keys():
+			var rem: float = float(_stat_flash_timers[key]) - delta
+			if rem <= 0.0:
+				expired.append(key)
+				_stat_flash_timers[key] = 0.0
+			else:
+				_stat_flash_timers[key] = rem
+			_refresh_tile_border(key)
+		for key: String in expired:
+			_stat_flash_timers.erase(key)
+			_stat_flash_colors.erase(key)
+			_refresh_tile_border(key)
 
 
 func _input(event: InputEvent) -> void:
@@ -161,16 +218,9 @@ func _rotate_action() -> void:
 			backpack_grid.refresh_drag_combos()
 		item_action_sfx.emit("equip")
 	elif backpack_grid != null and backpack_grid.hover_cell.x >= 0:
-		if inventory_system.is_backpack_locked():
-			item_action_sfx.emit("hurt")
-			return
 		var entry: Dictionary = inventory_system.get_entry_at_cell(backpack_grid.hover_cell)
 		if not entry.is_empty():
 			var it: ItemData = entry.get("item", null) as ItemData
-			var pos: Vector2i = entry.get("pos", Vector2i.ZERO)
-			if it != null and inventory_system.is_item_locked_by_sweep(it, pos):
-				item_action_sfx.emit("hurt")
-				return
 			if it != null and inventory_system.rotate_placed_item_in_place(it):
 				item_action_sfx.emit("equip")
 
@@ -198,35 +248,65 @@ func build(p_inv: InventorySystem) -> void:
 	root_vbox.add_child(stats_row)
 
 	_stat_tiles.clear()
-	_add_stat_tile(stats_row, "hp", "HP")
-	_add_stat_tile(stats_row, "atk", "ATAK")
-	_add_stat_tile(stats_row, "speed", "SZYBKOŚĆ")
+	_add_stat_tile(stats_row, "hp", "♥ HP")
+	_add_stat_tile(stats_row, "atk", "⚔ ATAK")
+	_add_stat_tile(stats_row, "speed", "⚡ SZYBKOŚĆ")
 
-	# 2. Middle Section: KURA (7x6 Chicken-Silhouette Sweep-Line Grid)
+	# 2. Middle Section: Intro Focus Banner + PLECAK (6x5 Rectangular Grid)
+	_intro_banner = PanelContainer.new()
+	_intro_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_intro_banner.visible = false
+	var intro_sb := StyleBoxFlat.new()
+	intro_sb.bg_color = Color(0.996, 0.945, 0.788, 0.98)
+	intro_sb.border_color = Color("#F5C542")
+	intro_sb.set_border_width_all(2)
+	intro_sb.set_corner_radius_all(6)
+	intro_sb.content_margin_left = 8
+	intro_sb.content_margin_right = 8
+	intro_sb.content_margin_top = 4
+	intro_sb.content_margin_bottom = 4
+	_intro_banner.add_theme_stylebox_override("panel", intro_sb)
+	var intro_lbl := Label.new()
+	intro_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	intro_lbl.text = "1. Ułóż przedmioty w plecaku → potem celuj po lewej"
+	intro_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	intro_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	intro_lbl.add_theme_font_override("font", CartoonThemeFactory.create_body_font())
+	intro_lbl.add_theme_font_size_override("font_size", 12)
+	intro_lbl.add_theme_color_override("font_color", Color(0.32, 0.20, 0.04, 1.0))
+	_intro_banner.add_child(intro_lbl)
+	root_vbox.add_child(_intro_banner)
+
+	var header_row := HBoxContainer.new()
+	header_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	header_row.add_theme_constant_override("separation", 8)
+	root_vbox.add_child(header_row)
+
 	_grid_header = Label.new()
-	_grid_header.text = "KURA (16/28) • UKŁADANIE"
+	_grid_header.text = "PLECAK (16/30)"
+	_grid_header.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_grid_header.add_theme_font_override("font", CartoonThemeFactory.create_display_font())
 	_grid_header.add_theme_font_size_override("font_size", 15)
 	_grid_header.add_theme_color_override("font_color", BONE_TEXT)
-	root_vbox.add_child(_grid_header)
+	header_row.add_child(_grid_header)
 
-	var grid_box := PanelContainer.new()
-	grid_box.focus_mode = Control.FOCUS_NONE
-	var g_sb := StyleBoxFlat.new()
-	g_sb.bg_color = PANEL_INSET
-	g_sb.border_color = BORDER_WOOD
-	g_sb.set_border_width_all(2)
-	g_sb.set_corner_radius_all(12)
-	g_sb.content_margin_left = 10
-	g_sb.content_margin_right = 10
-	g_sb.content_margin_top = 20
-	g_sb.content_margin_bottom = 12
-	grid_box.add_theme_stylebox_override("panel", g_sb)
-	root_vbox.add_child(grid_box)
+	_room_badge = Label.new()
+	_room_badge.text = "POKÓJ 1/3"
+	_room_badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_room_badge.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_room_badge.add_theme_font_override("font", CartoonThemeFactory.create_display_font())
+	_room_badge.add_theme_font_size_override("font_size", 12)
+	_room_badge.add_theme_color_override("font_color", Color(0.62, 0.42, 0.14, 1.0))
+	header_row.add_child(_room_badge)
+
+	_grid_box = PanelContainer.new()
+	_grid_box.focus_mode = Control.FOCUS_NONE
+	_apply_grid_box_style(_intro_focus_active)
+	root_vbox.add_child(_grid_box)
 
 	var grid_center := CenterContainer.new()
 	grid_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	grid_box.add_child(grid_center)
+	_grid_box.add_child(grid_center)
 
 	backpack_grid = BackpackGrid.new()
 	backpack_grid.setup(inventory_system)
@@ -235,6 +315,7 @@ func build(p_inv: InventorySystem) -> void:
 	backpack_grid.item_hovered.connect(func(it: ItemData, gpos: Vector2) -> void: slot_item_hovered.emit(it, gpos))
 	backpack_grid.item_unhovered.connect(func() -> void: slot_item_unhovered.emit())
 	backpack_grid.drag_combos_changed.connect(func(combos: Array, gpos: Vector2) -> void: drag_combos_changed.emit(combos, gpos))
+	backpack_grid.drag_preview_changed.connect(_on_drag_preview_changed)
 	grid_center.add_child(backpack_grid)
 
 	# 3. Series, Combos & Skill Tags
@@ -284,10 +365,7 @@ func build(p_inv: InventorySystem) -> void:
 	inventory_system.inventory_changed.connect(refresh_items)
 	inventory_system.stats_changed.connect(update_stats)
 	inventory_system.item_picked_up.connect(_on_item_picked_up)
-	inventory_system.gear_triggered.connect(_on_gear_triggered)
 	inventory_system.relic_triggered.connect(_on_relic_triggered)
-	inventory_system.sweep_updated.connect(_on_sweep_updated)
-	inventory_system.sweep_phase_changed.connect(_on_sweep_phase_changed)
 	refresh_items()
 	update_stats(inventory_system.stats)
 
@@ -295,18 +373,10 @@ func build(p_inv: InventorySystem) -> void:
 func _on_grid_cell_pressed(cell: Vector2i, button: int) -> void:
 	if _interaction_locked or inventory_system == null or cell.x < 0:
 		return
-	if inventory_system.is_backpack_locked():
-		if button == MOUSE_BUTTON_LEFT or button == MOUSE_BUTTON_RIGHT:
-			item_action_sfx.emit("hurt")
-		return
 	if button == MOUSE_BUTTON_RIGHT and _held_item == null:
 		var entry: Dictionary = inventory_system.get_entry_at_cell(cell)
 		if not entry.is_empty():
 			var it: ItemData = entry.get("item", null) as ItemData
-			var pos: Vector2i = entry.get("pos", Vector2i.ZERO)
-			if it != null and inventory_system.is_item_locked_by_sweep(it, pos):
-				item_action_sfx.emit("hurt")
-				return
 			if it != null and inventory_system.move_grid_item_to_stash(it):
 				slot_item_unhovered.emit()
 				item_action_sfx.emit("equip")
@@ -320,9 +390,6 @@ func _on_grid_cell_pressed(cell: Vector2i, button: int) -> void:
 		if not entry.is_empty():
 			var it: ItemData = entry.get("item", null) as ItemData
 			var pos: Vector2i = entry.get("pos", Vector2i.ZERO)
-			if it != null and inventory_system.is_item_locked_by_sweep(it, pos):
-				item_action_sfx.emit("hurt")
-				return
 			inventory_system.remove_from_grid(it)
 			_pick_up(it, "grid", pos, -1, "")
 	else:
@@ -339,9 +406,6 @@ func _on_grid_cell_released(cell: Vector2i, button: int) -> void:
 func _try_drop_on_grid() -> void:
 	if _held_item == null or backpack_grid == null:
 		return
-	if inventory_system.is_backpack_locked():
-		item_action_sfx.emit("hurt")
-		return
 	var origin: Vector2i = backpack_grid.get_place_origin_for_held()
 	if origin.x < 0:
 		return
@@ -351,7 +415,6 @@ func _try_drop_on_grid() -> void:
 		return
 	var placed_item: ItemData = _held_item
 	var swapped: ItemData = inventory_system.place_on_grid(placed_item, origin)
-	inventory_system.mark_item_spent_if_behind_sweep(placed_item, origin)
 	item_action_sfx.emit("equip")
 	if swapped != null:
 		# Single-Item Swap: pick swapped item up cleanly into hand
@@ -364,30 +427,6 @@ func _try_drop_on_grid() -> void:
 func _on_slot_pressed(slot_node: ItemSlot, button: int) -> void:
 	if _interaction_locked or inventory_system == null:
 		return
-	if slot_node.slot_kind == "gear":
-		var gkey: String = str(slot_node.slot_id)
-		if button == MOUSE_BUTTON_RIGHT and _held_item == null:
-			if inventory_system.get_gear(gkey) != null:
-				var empty_idx: int = inventory_system.find_first_empty_stash_slot()
-				if empty_idx >= 0:
-					var removed: ItemData = inventory_system.unequip_gear(gkey)
-					if removed != null:
-						inventory_system.place_in_stash_slot(removed, empty_idx)
-						slot_item_unhovered.emit()
-						item_action_sfx.emit("equip")
-				else:
-					item_action_sfx.emit("hurt")
-			return
-		if button != MOUSE_BUTTON_LEFT:
-			return
-		if _held_item == null:
-			var g_it: ItemData = inventory_system.unequip_gear(gkey)
-			if g_it != null:
-				_pick_up(g_it, "gear", Vector2i.ZERO, -1, gkey)
-		else:
-			_try_drop_on_gear(gkey)
-		return
-
 	if slot_node.slot_kind == "trash":
 		if button == MOUSE_BUTTON_LEFT and _held_item != null:
 			_clear_held()
@@ -395,9 +434,6 @@ func _on_slot_pressed(slot_node: ItemSlot, button: int) -> void:
 		return
 
 	if slot_node.slot_kind != "stash":
-		return
-	if inventory_system.is_backpack_locked():
-		item_action_sfx.emit("hurt")
 		return
 	var idx: int = int(slot_node.slot_id)
 	if button == MOUSE_BUTTON_RIGHT and _held_item == null:
@@ -423,36 +459,7 @@ func _on_slot_released(slot_node: ItemSlot, button: int) -> void:
 			_clear_held()
 			item_action_sfx.emit("equip")
 		elif slot_node.slot_kind == "stash":
-			if inventory_system != null and inventory_system.is_backpack_locked():
-				item_action_sfx.emit("hurt")
-				return
 			_try_drop_on_stash(int(slot_node.slot_id))
-		elif slot_node.slot_kind == "gear":
-			_try_drop_on_gear(str(slot_node.slot_id))
-
-
-func _try_drop_on_gear(gkey: String) -> void:
-	if _held_item == null:
-		return
-	if not _held_item.is_gear() or InventorySystem.gear_key_for_slot(_held_item.slot_type) != gkey:
-		item_action_sfx.emit("hurt")
-		return
-	var prev: ItemData = inventory_system.equip_gear(_held_item)
-	item_action_sfx.emit("equip")
-	if prev != null:
-		var target_slot: int = -1
-		if _held_origin_kind == "stash" and _held_origin_stash_idx >= 0 and inventory_system.get_stash_item(_held_origin_stash_idx) == null:
-			target_slot = _held_origin_stash_idx
-		else:
-			target_slot = inventory_system.find_first_empty_stash_slot()
-		if target_slot >= 0:
-			inventory_system.place_in_stash_slot(prev, target_slot)
-			_clear_held()
-		else:
-			_pick_up(prev, "stash", Vector2i.ZERO, -1, "")
-			_is_dragging = false
-	else:
-		_clear_held()
 
 
 func _try_drop_on_stash(idx: int) -> void:
@@ -497,31 +504,31 @@ func _clear_held() -> void:
 
 
 func _refresh_gear_drop_highlights() -> void:
-	var match_key: String = ""
-	if _held_item != null and _held_item.is_gear():
-		match_key = InventorySystem.gear_key_for_slot(_held_item.slot_type)
-	for gkey: String in gear_slots_ui.keys():
-		var slot: ItemSlot = gear_slots_ui[gkey] as ItemSlot
-		if slot != null:
-			slot.set_drop_highlighted(gkey == match_key and not match_key.is_empty())
 	if _trash_slot != null:
 		_trash_slot.set_drop_highlighted(_held_item != null)
+
+
+func set_room_progress(room_num: int, total_rooms: int = 3) -> void:
+	if _room_badge == null:
+		return
+	if total_rooms <= 0:
+		_room_badge.text = "POKÓJ %d • ∞" % room_num
+	else:
+		_room_badge.text = "POKÓJ %d/%d" % [room_num, total_rooms]
 
 
 func _refresh_grid_header() -> void:
 	if _grid_header == null or inventory_system == null:
 		return
-	var suffix: String = "TURA WALKI 🔒" if inventory_system.is_backpack_locked() else "UKŁADANIE"
-	_grid_header.text = "KURA (%d/%d) • %s" % [inventory_system.get_unlocked_count(), inventory_system.get_shape_cell_count(), suffix]
+	if _interaction_locked:
+		_grid_header.text = "PLECAK (%d/%d) • WALKA" % [inventory_system.get_unlocked_count(), inventory_system.get_shape_cell_count()]
+	else:
+		_grid_header.text = "PLECAK (%d/%d)" % [inventory_system.get_unlocked_count(), inventory_system.get_shape_cell_count()]
 
 
 func refresh_items() -> void:
 	if inventory_system == null:
 		return
-	for gkey: String in gear_slots_ui.keys():
-		var slot: ItemSlot = gear_slots_ui[gkey] as ItemSlot
-		if slot != null:
-			slot.set_item(inventory_system.get_gear(gkey))
 	for i in stash_slots.size():
 		stash_slots[i].set_item(inventory_system.get_stash_item(i))
 	_refresh_grid_header()
@@ -547,30 +554,102 @@ func _on_relic_triggered(item: ItemData, _amp: float, _combo_ids: Array) -> void
 		backpack_grid.flash_item(item.id)
 
 
-func _on_sweep_updated(_progress: float) -> void:
-	_refresh_grid_header()
-	if backpack_grid != null:
-		backpack_grid.queue_redraw()
+func set_intro_focus(active: bool) -> void:
+	_intro_focus_active = active
+	if _intro_banner != null:
+		_intro_banner.visible = active
+	_apply_grid_box_style(active)
 
 
-func _on_sweep_phase_changed(new_phase: int) -> void:
-	if new_phase == InventorySystem.SweepPhase.SWEEP:
-		cancel_held_item()
-		slot_item_unhovered.emit()
-	_refresh_grid_header()
-	for slot: ItemSlot in stash_slots:
-		if slot != null:
-			slot.queue_redraw()
-	if backpack_grid != null:
-		backpack_grid.queue_redraw()
+func _apply_grid_box_style(highlighted: bool) -> void:
+	if _grid_box == null:
+		return
+	var g_sb := StyleBoxFlat.new()
+	g_sb.bg_color = PANEL_INSET
+	g_sb.border_color = Color("#F5C542") if highlighted else BORDER_WOOD
+	g_sb.set_border_width_all(3 if highlighted else 2)
+	g_sb.set_corner_radius_all(12)
+	g_sb.content_margin_left = 10
+	g_sb.content_margin_right = 10
+	g_sb.content_margin_top = 12
+	g_sb.content_margin_bottom = 12
+	_grid_box.add_theme_stylebox_override("panel", g_sb)
+
+
+func set_live_vitals(cur_hp: float, max_hp: float, shield_hp: int) -> void:
+	_has_live_vitals = true
+	_live_cur_hp = maxf(0.0, cur_hp)
+	_live_max_hp = maxf(1.0, max_hp)
+	_live_shield_hp = maxi(0, shield_hp)
+	_refresh_hp_tile_display()
+
+
+func _refresh_hp_tile_display() -> void:
+	var tile: Dictionary = _stat_tiles.get("hp", {})
+	if tile.is_empty():
+		return
+	var val_lbl: Label = tile["value"] as Label
+	if _has_live_vitals:
+		var cur_i: int = int(ceil(_live_cur_hp)) if _live_cur_hp > 0.0 else 0
+		var max_i: int = int(round(_live_max_hp))
+		val_lbl.text = "%d/%d 🛡%d" % [cur_i, max_i, _live_shield_hp] if _live_shield_hp > 0 else "%d/%d" % [cur_i, max_i]
+		var is_low: bool = (_live_cur_hp / _live_max_hp) <= 0.35
+		val_lbl.add_theme_color_override("font_color", Color("#C62828") if is_low else BONE_TEXT)
+		_refresh_tile_border("hp")
+	else:
+		val_lbl.add_theme_color_override("font_color", BONE_TEXT)
+
+
+func _on_drag_preview_changed(held_item: ItemData, origin: Vector2i, valid: bool, swap_item: ItemData) -> void:
+	_drag_preview_deltas.clear()
+	if held_item != null and valid and inventory_system != null:
+		var d_hp: float = float(held_item.modifiers.get("max_hp", 0.0))
+		var d_atk: float = float(held_item.modifiers.get("attack_damage", 0.0))
+		var d_spd: float = float(held_item.modifiers.get("move_speed", 0.0))
+		if swap_item != null:
+			d_hp -= float(swap_item.modifiers.get("max_hp", 0.0))
+			d_atk -= float(swap_item.modifiers.get("attack_damage", 0.0))
+			d_spd -= float(swap_item.modifiers.get("move_speed", 0.0))
+		for entry: Dictionary in inventory_system.placed_items:
+			var other: ItemData = entry.get("item", null) as ItemData
+			if other == null or other == held_item or other == swap_item:
+				continue
+			var o_pos: Vector2i = entry.get("pos", Vector2i.ZERO)
+			if ItemData.are_items_adjacent(held_item, origin, other, o_pos):
+				var combo: Dictionary = ItemData.get_combo_between(held_item, other)
+				if not combo.is_empty():
+					d_hp += float(combo.get("hp", 0.0))
+					d_atk += float(combo.get("atk", 0.0))
+					d_spd += float(combo.get("spd", 0.0))
+		_drag_preview_deltas["hp"] = int(round(d_hp))
+		_drag_preview_deltas["atk"] = int(round(d_atk))
+		_drag_preview_deltas["speed"] = int(round(d_spd))
+	for key: String in ["hp", "atk", "speed"]:
+		_refresh_bonus_label(key)
 
 
 func update_stats(s: HeroStats) -> void:
 	if _stat_tiles.is_empty():
 		return
+	var next_totals: Dictionary = {
+		"hp": s.max_hp,
+		"atk": s.attack_damage,
+		"speed": s.move_speed,
+	}
+	if _has_prev_stats:
+		for key: String in ["hp", "atk", "speed"]:
+			var diff: float = float(next_totals[key]) - float(_prev_stat_totals.get(key, 0.0))
+			if absf(diff) > 0.01:
+				_trigger_stat_flash(key, diff > 0.0)
+	_prev_stat_totals = next_totals
+	_has_prev_stats = true
+
 	_set_stat_tile("hp", s.max_hp, s.bonus_hp)
 	_set_stat_tile("atk", s.attack_damage, s.bonus_attack)
 	_set_stat_tile("speed", s.move_speed, s.bonus_speed)
+	if _has_live_vitals:
+		_live_max_hp = maxf(1.0, s.max_hp)
+		_refresh_hp_tile_display()
 
 	if _tags_flow != null:
 		for child in _tags_flow.get_children():
@@ -600,15 +679,62 @@ func update_stats(s: HeroStats) -> void:
 		_tags_flow.visible = _tags_flow.get_child_count() > 0
 
 
+func _trigger_stat_flash(key: String, is_increase: bool) -> void:
+	_stat_flash_timers[key] = 0.55
+	_stat_flash_colors[key] = EMERALD_ACCENT if is_increase else CRIMSON_ACCENT
+	_refresh_tile_border(key)
+
+
+func _refresh_tile_border(key: String) -> void:
+	var tile: Dictionary = _stat_tiles.get(key, {})
+	if tile.is_empty():
+		return
+	var sb: StyleBoxFlat = tile["sb"] as StyleBoxFlat
+	var rem: float = float(_stat_flash_timers.get(key, 0.0))
+	if rem > 0.0:
+		var t: float = clampf(rem / 0.55, 0.0, 1.0)
+		var f_col: Color = _stat_flash_colors.get(key, EMERALD_ACCENT) as Color
+		sb.border_color = BORDER_WOOD.lerp(f_col, t)
+		sb.set_border_width_all(2 if t > 0.2 else 1)
+	elif key == "hp" and _has_live_vitals and (_live_cur_hp / _live_max_hp) <= 0.35:
+		sb.border_color = Color("#C62828")
+		sb.set_border_width_all(2)
+	else:
+		sb.border_color = BORDER_WOOD
+		sb.set_border_width_all(1)
+
+
 func _set_stat_tile(key: String, total_val: float, bonus_val: float) -> void:
 	var tile: Dictionary = _stat_tiles.get(key, {})
 	if tile.is_empty():
 		return
-	(tile["value"] as Label).text = "%d" % int(round(total_val))
-	var bonus_int: int = int(round(bonus_val))
+	if key != "hp" or not _has_live_vitals:
+		(tile["value"] as Label).text = "%d" % int(round(total_val))
+	_last_bonus_ints[key] = int(round(bonus_val))
+	_refresh_bonus_label(key)
+
+
+func _refresh_bonus_label(key: String) -> void:
+	var tile: Dictionary = _stat_tiles.get(key, {})
+	if tile.is_empty():
+		return
 	var bonus_lbl: Label = tile["bonus"] as Label
+	if _drag_preview_deltas.has(key):
+		var delta_i: int = int(_drag_preview_deltas[key])
+		if delta_i > 0:
+			bonus_lbl.text = "+%d" % delta_i
+			bonus_lbl.add_theme_color_override("font_color", EMERALD_ACCENT)
+			bonus_lbl.visible = true
+			return
+		elif delta_i < 0:
+			bonus_lbl.text = "%d" % delta_i
+			bonus_lbl.add_theme_color_override("font_color", CRIMSON_ACCENT)
+			bonus_lbl.visible = true
+			return
+	var bonus_int: int = int(_last_bonus_ints.get(key, 0))
 	if bonus_int > 0:
 		bonus_lbl.text = "+%d" % bonus_int
+		bonus_lbl.add_theme_color_override("font_color", EMERALD_ACCENT)
 		bonus_lbl.visible = true
 	else:
 		bonus_lbl.text = ""
@@ -621,7 +747,7 @@ func _add_stat_tile(parent_row: BoxContainer, key: String, title: String) -> voi
 	tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tile.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = CARD_SURFACE
+	sb.bg_color = Color(CARD_SURFACE.r, CARD_SURFACE.g, CARD_SURFACE.b, 0.96)
 	sb.border_color = BORDER_WOOD
 	sb.set_border_width_all(1)
 	sb.set_corner_radius_all(6)
@@ -671,7 +797,7 @@ func _add_stat_tile(parent_row: BoxContainer, key: String, title: String) -> voi
 	bonus_lbl.add_theme_color_override("font_color", EMERALD_ACCENT)
 	val_row.add_child(bonus_lbl)
 
-	_stat_tiles[key] = {"value": val_lbl, "bonus": bonus_lbl}
+	_stat_tiles[key] = {"panel": tile, "sb": sb, "value": val_lbl, "bonus": bonus_lbl}
 
 
 func _add_pill_badge(badge_text: String, is_gold: bool, custom_accent: Color = Color.TRANSPARENT, subtitle: String = "", desc: String = "", item_ids: Array = []) -> void:

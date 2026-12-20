@@ -1,0 +1,26 @@
+[
+  {
+    "id": "S1-PADDLE-V2",
+    "style_id": "s1_plank",
+    "style_name": "Styl 1: Deska z oczami",
+    "role": "paddle",
+    "role_label": "Platforma",
+    "name": "Deska z oczami (V2)",
+    "version": 2,
+    "is_latest": true,
+    "diffuse": "s1_plank/paddle_v2.png",
+    "notes": "V2: Większe, bardziej lśniące oczy, ciepłe rumieńce na drewnie i czystszy kontur."
+  },
+  {
+    "id": "S1-ENEMY-HEAVY-V1",
+    "style_id": "s1_plank",
+    "style_name": "Styl 1: Deska z oczami",
+    "role": "enemy_heavy",
+    "role_label": "Wróg ciężki",
+    "name": "Opancerzony Boss (V1)",
+    "version": 1,
+    "is_latest": true,
+    "diffuse": "s1_plank/enemy_heavy_v1.png",
+    "notes": "V1: Ciężki opancerzony blok z żelaznymi narożnikami, nitami i pęknięciem."
+  }
+]

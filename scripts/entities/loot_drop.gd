@@ -8,6 +8,7 @@ const MAX_LIFETIME: float = 20.0
 
 var item: ItemData = null
 var radius: float = 29.0
+var fall_speed: float = 115.0
 var infinite_lifetime: bool = true
 var is_hovered: bool = false
 
@@ -26,11 +27,15 @@ func get_rect() -> Rect2:
 	return Rect2(position - Vector2(radius, radius), Vector2(radius * 2.0, radius * 2.0))
 
 
-func step_drop(delta: float, _bounds: Rect2) -> bool:
+func step_drop(delta: float, bounds: Rect2) -> bool:
 	_anim_t += delta * 3.5
+	position.y += fall_speed * delta
+	position.x = clampf(position.x + sin(_anim_t * 0.9) * 18.0 * delta, bounds.position.x + radius, bounds.end.x - radius)
 	if not infinite_lifetime:
 		_life_left -= delta
 	queue_redraw()
+	if position.y > bounds.end.y + radius:
+		return false
 	return infinite_lifetime or _life_left > 0.0
 
 

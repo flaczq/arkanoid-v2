@@ -1,0 +1,29 @@
+{
+  "id": "v1_cel2d",
+  "order": 2,
+  "name": "W1 • Czyste 2D Cel-Shading (Ghibli)",
+  "accent": "#2E90FA",
+  "style_id": "v1_cel2d",
+  "tech": "Unlit 2D • 2-tonowy Cel-Shading",
+  "inspirations": "Mika and the Witch's Mountain, Cult of the Lamb, Studio Ghibli",
+  "phase": "Fala 2 (Limit 429)",
+  "status": "error",
+  "working_on": "429 RESOURCE_EXHAUSTED na brick_special (Fala 2) — reset za 4h57m30s (2026-12-19T09:39Z). Fala 1 i mockup kompletne.",
+  "waiting_for": [
+    "brick_normal",
+    "brick_special",
+    "enemy_basic",
+    "enemy_heavy",
+    "enemy_ranged",
+    "enemy_heavy_s1_eyes_fix",
+    "bg_floor",
+    "room_frame",
+    "loot_coin",
+    "loot_potion",
+    "loot_chest",
+    "projectile_enemy"
+  ],
+  "critique_notes": "",
+  "images": [],
+  "updated_at": "2026-12-19 10:39:47"
+}

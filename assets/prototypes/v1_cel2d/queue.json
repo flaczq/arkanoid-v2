@@ -1,0 +1,146 @@
+{
+  "style_id": "v1_cel2d",
+  "style_name": "W1 • Czyste 2D Cel-Shading (Ghibli)",
+  "style_rules": "Bright cozy Ghibli-inspired 2D cel-shaded game art, crisp uniform #2C1E16 dark brown ink outlines, flat 2-tone cel-shading with clean highlights, unlit (no scene shadows or cast shadows), highly readable at low game resolution, centered single sprite on solid #FF00FF magenta background unless noted.",
+  "items": [
+    {
+      "role": "brick_normal",
+      "output_raw": "assets/prototypes/v1_cel2d/raw/brick_normal_v1.png",
+      "output_packed": "assets/prototypes/v1_cel2d/brick_normal_v1.png",
+      "target_size": [
+        108,
+        42
+      ],
+      "bg_mode": "magenta",
+      "prompt": "2D game sprite of a cozy beveled warm terracotta stone brick block, wide horizontal rectangle ratio ~2.5:1, crisp thick #2C1E16 dark brown outlines, clean 2-tone Ghibli cel-shading, subtle warm cream highlight on top edge, tiny moss sprout accent, unlit, no drop shadow, centered on solid flat #FF00FF magenta background, readable at 108x42 px."
+    },
+    {
+      "role": "brick_special",
+      "output_raw": "assets/prototypes/v1_cel2d/raw/brick_special_v1.png",
+      "output_packed": "assets/prototypes/v1_cel2d/brick_special_v1.png",
+      "target_size": [
+        108,
+        42
+      ],
+      "bg_mode": "magenta",
+      "prompt": "2D game sprite of a special enchanted golden-amber rune brick block with turquoise crystal inlay in the center, wide horizontal rectangle ratio ~2.5:1, crisp thick #2C1E16 dark brown outlines, clean 2-tone Ghibli cel-shading, unlit, no drop shadow, centered on solid flat #FF00FF magenta background, highly readable at 108x42 px."
+    },
+    {
+      "role": "enemy_basic",
+      "output_raw": "assets/prototypes/v1_cel2d/raw/enemy_basic_v1.png",
+      "output_packed": "assets/prototypes/v1_cel2d/enemy_basic_v1.png",
+      "target_size": [
+        58,
+        58
+      ],
+      "bg_mode": "magenta",
+      "prompt": "2D game sprite of a cute mischievous coral-red slime-imp creature with big expressive eyes and tiny horns, compact rounded silhouette, crisp thick #2C1E16 dark brown outlines, clean 2-tone Ghibli cel-shading, unlit, no ground shadow, centered on solid flat #FF00FF magenta background, readable at 58x58 px."
+    },
+    {
+      "role": "enemy_heavy",
+      "output_raw": "assets/prototypes/v1_cel2d/raw/enemy_heavy_v1.png",
+      "output_packed": "assets/prototypes/v1_cel2d/enemy_heavy_v1.png",
+      "target_size": [
+        76,
+        76
+      ],
+      "bg_mode": "magenta",
+      "prompt": "2D game sprite of a sturdy armored wooden-and-iron golem guardian with riveted steel shoulder plates, glowing amber eyes, and grumpy brow, chunky silhouette, crisp thick #2C1E16 dark brown outlines, clean 2-tone Ghibli cel-shading, unlit, no ground shadow, centered on solid flat #FF00FF magenta background, readable at 76x76 px."
+    },
+    {
+      "role": "enemy_ranged",
+      "output_raw": "assets/prototypes/v1_cel2d/raw/enemy_ranged_v1.png",
+      "output_packed": "assets/prototypes/v1_cel2d/enemy_ranged_v1.png",
+      "target_size": [
+        54,
+        54
+      ],
+      "bg_mode": "magenta",
+      "prompt": "2D game sprite of a floating lavender-blue arcane owl-wisp mage with glowing cyan eyes and small spread wings, crisp thick #2C1E16 dark brown outlines, clean 2-tone Ghibli cel-shading, unlit, no ground shadow, centered on solid flat #FF00FF magenta background, readable at 54x54 px."
+    },
+    {
+      "role": "enemy_heavy_s1_eyes_fix",
+      "source_image": "assets/prototypes/s1_plank/enemy_heavy_v1.png",
+      "output_raw": "assets/prototypes/s1_plank/raw/enemy_heavy_v2.png",
+      "output_packed": "assets/prototypes/s1_plank/enemy_heavy_v2.png",
+      "target_size": [
+        76,
+        76
+      ],
+      "bg_mode": "auto",
+      "prompt": "Edit ONLY the eyes of this armored wooden crate boss (assets/prototypes/s1_plank/enemy_heavy_v1.png): keep the exact same crate body, iron corners, rivets, cracks, colors, and outlines, but fix the eyes so both glowing yellow-amber eyes are properly aligned, symmetrical, looking straight forward menacingly without any cross-eyed effect, crisp dark outlines, solid white or transparent background."
+    },
+    {
+      "role": "bg_floor",
+      "output_raw": "assets/prototypes/v1_cel2d/raw/bg_floor_v1.png",
+      "output_packed": "assets/prototypes/v1_cel2d/bg_floor_v1.png",
+      "target_size": [
+        788,
+        612
+      ],
+      "bg_mode": "none",
+      "prompt": "Top-down 2D game arena floor texture, warm sunlit cream-beige and soft sage-sandstone flagstones with subtle grass tufts in crevices, low contrast so foreground sprites pop, clean 2-tone Ghibli cel-shaded hand-painted style, #2C1E16 soft mortar lines, completely unlit and even lighting across the whole frame, seamless-feeling cozy courtyard. Clean flat color blocking inspired by The Witness autumn palette (vivid sunlit meadow green and warm golden path accents, zero noisy grain)."
+    },
+    {
+      "role": "room_frame",
+      "output_raw": "assets/prototypes/v1_cel2d/raw/room_frame_v1.png",
+      "output_packed": "assets/prototypes/v1_cel2d/room_frame_v1.png",
+      "target_size": [
+        860,
+        720
+      ],
+      "bg_mode": "magenta_inner",
+      "prompt": "Top-down 2D game room border frame (860x720 layout), thick cozy warm stone castle walls around all four edges with an arched wooden dungeon door at top center and warm glowing wall lanterns, crisp #2C1E16 dark brown outlines, 2-tone Ghibli cel-shading, the entire large rectangular center playfield interior must be solid flat #FF00FF magenta. Clean flat vivid colors inspired by The Witness (crisp warm stone, bright foliage accents, bold clear silhouette)."
+    },
+    {
+      "role": "loot_coin",
+      "output_raw": "assets/prototypes/v1_cel2d/raw/loot_coin_v1.png",
+      "output_packed": "assets/prototypes/v1_cel2d/loot_coin_v1.png",
+      "target_size": [
+        28,
+        28
+      ],
+      "bg_mode": "magenta",
+      "prompt": "2D game icon of a shiny chunky gold coin with a simple star emblem, crisp thick #2C1E16 dark brown outlines, clean 2-tone Ghibli cel-shading, bright specular shine, unlit, centered on solid flat #FF00FF magenta background, readable at 28x28 px."
+    },
+    {
+      "role": "loot_potion",
+      "output_raw": "assets/prototypes/v1_cel2d/raw/loot_potion_v1.png",
+      "output_packed": "assets/prototypes/v1_cel2d/loot_potion_v1.png",
+      "target_size": [
+        32,
+        32
+      ],
+      "bg_mode": "magenta",
+      "prompt": "2D game icon of a round glass health potion bottle filled with bright ruby-coral liquid and a cork stopper, crisp thick #2C1E16 dark brown outlines, clean 2-tone Ghibli cel-shading, unlit, centered on solid flat #FF00FF magenta background, readable at 32x32 px."
+    },
+    {
+      "role": "loot_chest",
+      "output_raw": "assets/prototypes/v1_cel2d/raw/loot_chest_v1.png",
+      "output_packed": "assets/prototypes/v1_cel2d/loot_chest_v1.png",
+      "target_size": [
+        44,
+        44
+      ],
+      "bg_mode": "magenta",
+      "prompt": "2D game sprite of a cozy wooden treasure chest with golden metal bands and a bright lock clasp, crisp thick #2C1E16 dark brown outlines, clean 2-tone Ghibli cel-shading, unlit, centered on solid flat #FF00FF magenta background, readable at 44x44 px."
+    },
+    {
+      "role": "projectile_enemy",
+      "output_raw": "assets/prototypes/v1_cel2d/raw/projectile_enemy_v1.png",
+      "output_packed": "assets/prototypes/v1_cel2d/projectile_enemy_v1.png",
+      "target_size": [
+        22,
+        22
+      ],
+      "bg_mode": "magenta",
+      "prompt": "2D game sprite of a glowing crimson-magenta magic energy orb projectile with a bright white core, crisp #2C1E16 dark brown outer outline, clean 2-tone cel-shading, unlit, centered on solid flat #FF00FF magenta background, readable at 22x22 px."
+    }
+  ],
+  "style_refs": [
+    "tools/dashboard/refs/ref2_cel.jpg",
+    "tools/dashboard/refs/ref3_cozy.jpg",
+    "tools/dashboard/refs/ref6_witness_autumn.jpg"
+  ],
+  "art_direction_notes": "Czyste, płaskie plamy żywych kolorów inspirowane The Witness (błękit, ognisty pomarańcz, złoto, soczysta zieleń, zero drobnego szumu) + Ghibli cel-shading."
+}

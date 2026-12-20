@@ -2,7 +2,7 @@ class_name SaveManager
 extends RefCounted
 
 const SAVE_PATH: String = "user://arpgnoid_v2_save.json"
-const SAVE_VERSION: int = 11
+const SAVE_VERSION: int = 12
 
 
 static func save_game(map_num: int, score: int, hero_hp: float, inv: InventorySystem, art_style: String) -> void:
@@ -16,7 +16,10 @@ static func save_game(map_num: int, score: int, hero_hp: float, inv: InventorySy
 	var gear_dict: Dictionary = {}
 	for gkey: String in InventorySystem.GEAR_KEYS:
 		var gitem: ItemData = inv.get_gear(gkey)
-		gear_dict[gkey] = gitem.to_dict() if gitem != null else null
+		if gitem != null:
+			gear_dict[gkey] = gitem.to_dict()
+		else:
+			gear_dict[gkey] = null
 
 	var placed_arr: Array = []
 	for entry: Dictionary in inv.placed_items:

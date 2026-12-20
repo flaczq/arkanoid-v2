@@ -6,43 +6,34 @@ signal stats_changed(stats: HeroStats)
 signal item_picked_up(item: ItemData, slot_idx: int)
 signal stash_overflow_salvaged(item: ItemData, shards: int)
 signal shards_changed(amount: int)
-signal item_reforged(item: ItemData, upgraded_rarity: bool)
 signal cells_unlocked(new_cells: Array[Vector2i])
 signal combo_activated(combo_name: String)
-signal shop_changed
 signal skills_changed(skills: Dictionary)
 signal relic_triggered(item: ItemData, amp: float, combo_ids: Array)
 signal gear_triggered(gear_key: String)
 signal sweep_updated(progress: float)
-signal sweep_phase_changed(new_phase: int)
 
 enum SweepPhase { ARRANGE, SWEEP }
 
-const GRID_COLS: int = 7
-const GRID_ROWS: int = 6
-const GRID_CELLS: int = 42
+const GRID_COLS: int = 6
+const GRID_ROWS: int = 5
+const GRID_CELLS: int = 30
 const STASH_SIZE: int = 7
 const ARRANGE_DURATION: float = 3.2
 const SWEEP_DURATION: float = 2.2
 
-const CHICKEN_STARTER_CELLS: Array[Vector2i] = [
-	# Row 0 (Head)
-	Vector2i(4, 0),
-	# Row 1 (Tail tip + Neck)
-	Vector2i(0, 1), Vector2i(3, 1), Vector2i(4, 1),
-	# Row 2 (Tail + Body)
-	Vector2i(0, 2), Vector2i(1, 2), Vector2i(2, 2), Vector2i(3, 2), Vector2i(4, 2), Vector2i(5, 2),
-	# Row 3 (Belly)
-	Vector2i(1, 3), Vector2i(2, 3), Vector2i(3, 3), Vector2i(4, 3), Vector2i(5, 3),
-	# Row 4 (Underbelly)
-	Vector2i(2, 4), Vector2i(3, 4), Vector2i(4, 4),
-	# Row 5 (Chicken Feet)
-	Vector2i(2, 5), Vector2i(4, 5),
+const STARTER_CELLS: Array[Vector2i] = [
+	Vector2i(1, 1), Vector2i(2, 1), Vector2i(3, 1), Vector2i(4, 1),
+	Vector2i(1, 2), Vector2i(2, 2), Vector2i(3, 2), Vector2i(4, 2),
+	Vector2i(1, 3), Vector2i(2, 3), Vector2i(3, 3), Vector2i(4, 3),
+	Vector2i(1, 4), Vector2i(2, 4), Vector2i(3, 4), Vector2i(4, 4),
 ]
 
 const UNLOCK_ORDER: Array[Vector2i] = [
-	Vector2i(5, 1), Vector2i(1, 1), Vector2i(6, 2), Vector2i(0, 3),
-	Vector2i(6, 3), Vector2i(1, 4), Vector2i(5, 4), Vector2i(3, 0),
+	Vector2i(0, 1), Vector2i(5, 1), Vector2i(0, 2), Vector2i(5, 2),
+	Vector2i(0, 3), Vector2i(5, 3), Vector2i(0, 4), Vector2i(5, 4),
+	Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0), Vector2i(3, 0),
+	Vector2i(4, 0), Vector2i(5, 0),
 ]
 
 const GEAR_KEYS: Array[String] = ["helm", "weapon", "armor", "offhand", "boots"]
@@ -65,6 +56,7 @@ var sweep_phase: int = SweepPhase.ARRANGE
 var phase_timer: float = 0.0
 var sweep_progress: float = 0.0
 var sweep_active: bool = false
+var turn_locked: bool = false
 var triggered_this_cycle: Dictionary = {}
 
 
@@ -89,7 +81,7 @@ static func gear_key_for_slot(slot_type: ItemData.SlotType) -> String:
 
 func _get_starter_cells_for_character(_char_id: String) -> Array[Vector2i]:
 	var cells: Array[Vector2i] = []
-	cells.assign(CHICKEN_STARTER_CELLS.duplicate())
+	cells.assign(STARTER_CELLS.duplicate())
 	return cells
 
 
@@ -115,6 +107,7 @@ func _clear_storage() -> void:
 	phase_timer = 0.0
 	sweep_progress = 0.0
 	sweep_active = false
+	turn_locked = false
 	triggered_this_cycle.clear()
 	_recalculate_stats(false)
 
@@ -125,9 +118,10 @@ func reset_with_starters() -> void:
 	current_map_level = 1
 
 	var sword := LootGenerator.create_tutorial_sword()
-	placed_items.append({"item": sword, "pos": Vector2i(3, 2)})
+	placed_items.append({"item": sword, "pos": Vector2i(2, 2)})
 	var whet := LootGenerator.create_tutorial_whetstone()
-	placed_items.append({"item": whet, "pos": Vector2i(4, 2)})
+	placed_items.append({"item": whet, "pos": Vector2i(3, 2)})
+	stash[0] = LootGenerator.create_tutorial_flint()
 
 	_recalculate_stats(false)
 	inventory_changed.emit()
@@ -138,11 +132,11 @@ func reset_with_starters() -> void:
 
 
 func is_cell_in_shape(cell: Vector2i) -> bool:
-	return cell in CHICKEN_STARTER_CELLS or cell in UNLOCK_ORDER
+	return cell.x >= 0 and cell.x < GRID_COLS and cell.y >= 0 and cell.y < GRID_ROWS
 
 
 func get_shape_cell_count() -> int:
-	return CHICKEN_STARTER_CELLS.size() + UNLOCK_ORDER.size()
+	return GRID_CELLS
 
 
 func is_cell_unlocked(cell: Vector2i) -> bool:
@@ -206,33 +200,26 @@ func notify_gear_used(gear_key: String) -> void:
 	gear_triggered.emit(gear_key)
 
 
-# --- 2-Phase Bazaar Sweep-Line ---
+# --- Sweep-Line & Turn Lock (Disabled: real-time passive backpack) ---
 
 func get_active_sweep_cols() -> int:
-	var max_col: int = 5
-	for r in GRID_ROWS:
-		for c in GRID_COLS:
-			if unlocked_cells[r * GRID_COLS + c] and c > max_col:
-				max_col = c
-	return clampi(max_col + 1, 6, GRID_COLS)
+	return GRID_COLS
 
 
 func get_sweep_col_f() -> float:
-	return sweep_progress * float(get_active_sweep_cols())
+	return 0.0
 
 
 func is_backpack_locked() -> bool:
-	return sweep_active and sweep_phase == SweepPhase.SWEEP
+	return turn_locked
 
 
 func get_arrange_progress() -> float:
-	if sweep_phase != SweepPhase.ARRANGE:
-		return 1.0
-	return clampf(phase_timer / ARRANGE_DURATION, 0.0, 1.0)
+	return 1.0
 
 
 func is_item_locked_by_sweep(_item: ItemData, _pos: Vector2i) -> bool:
-	return is_backpack_locked()
+	return false
 
 
 func mark_item_spent_if_behind_sweep(_item: ItemData, _pos: Vector2i) -> void:
@@ -240,52 +227,11 @@ func mark_item_spent_if_behind_sweep(_item: ItemData, _pos: Vector2i) -> void:
 
 
 func reset_sweep_cycle() -> void:
-	var prev_phase: int = sweep_phase
-	sweep_phase = SweepPhase.ARRANGE
-	phase_timer = 0.0
-	sweep_progress = 0.0
-	sweep_active = false
-	triggered_this_cycle.clear()
-	if prev_phase != SweepPhase.ARRANGE:
-		sweep_phase_changed.emit(SweepPhase.ARRANGE)
-	sweep_updated.emit(0.0)
+	pass
 
 
-func step_sweep(sim_dt: float, is_combat: bool) -> void:
-	sweep_active = is_combat
-	if not is_combat:
-		return
-
-	phase_timer += sim_dt
-	if sweep_phase == SweepPhase.ARRANGE:
-		sweep_progress = 0.0
-		if phase_timer >= ARRANGE_DURATION:
-			sweep_phase = SweepPhase.SWEEP
-			phase_timer = 0.0
-			sweep_progress = 0.0
-			triggered_this_cycle.clear()
-			sweep_phase_changed.emit(SweepPhase.SWEEP)
-	else:
-		sweep_progress = clampf(phase_timer / SWEEP_DURATION, 0.0, 1.0)
-		var col_f: float = get_sweep_col_f()
-		for entry: Dictionary in placed_items:
-			var item: ItemData = entry.get("item", null) as ItemData
-			if item == null or triggered_this_cycle.has(item.id):
-				continue
-			var pos: Vector2i = entry.get("pos", Vector2i.ZERO)
-			if float(pos.x) + 0.35 <= col_f:
-				triggered_this_cycle[item.id] = true
-				var amp: float = float(stats.relic_amps.get(item.id, 1.0))
-				var cids: Array = stats.relic_combo_ids.get(item.id, [])
-				relic_triggered.emit(item, amp, cids)
-		if phase_timer >= SWEEP_DURATION:
-			sweep_phase = SweepPhase.ARRANGE
-			phase_timer = 0.0
-			sweep_progress = 0.0
-			triggered_this_cycle.clear()
-			sweep_phase_changed.emit(SweepPhase.ARRANGE)
-
-	sweep_updated.emit(sweep_progress)
+func step_sweep(_sim_dt: float, _is_combat: bool) -> void:
+	pass
 
 
 func get_ordered_placed_entries() -> Array[Dictionary]:
@@ -300,17 +246,141 @@ func get_ordered_placed_entries() -> Array[Dictionary]:
 	return ordered
 
 
-func set_turn_lock(locked: bool, highlight_col: float = -1.0) -> void:
-	if not locked:
-		reset_sweep_cycle()
-		return
-	sweep_active = true
-	var prev: int = sweep_phase
-	sweep_phase = SweepPhase.SWEEP
-	sweep_progress = clampf((highlight_col + 0.5) / float(get_active_sweep_cols()), 0.0, 1.0) if highlight_col >= 0.0 else 0.0
-	if prev != SweepPhase.SWEEP:
-		sweep_phase_changed.emit(SweepPhase.SWEEP)
-	sweep_updated.emit(sweep_progress)
+func set_turn_lock(locked: bool, _highlight_col: float = -1.0) -> void:
+	turn_locked = locked
+
+
+func build_salvo_queue() -> Array[Dictionary]:
+	var ordered: Array[Dictionary] = placed_items.duplicate()
+	ordered.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		var pa: Vector2i = a.get("pos", Vector2i.ZERO)
+		var pb: Vector2i = b.get("pos", Vector2i.ZERO)
+		if pa.y != pb.y:
+			return pa.y < pb.y
+		return pa.x < pb.x
+	)
+
+	var queue: Array[Dictionary] = []
+	var dirs: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
+
+	for entry: Dictionary in ordered:
+		var item: ItemData = entry.get("item", null) as ItemData
+		if item == null:
+			continue
+		var pos: Vector2i = entry.get("pos", Vector2i.ZERO)
+
+		var neighbor_items: Dictionary = {}
+		for cell: Vector2i in item.get_footprint_cells(pos):
+			for d: Vector2i in dirs:
+				var other_entry: Dictionary = get_entry_at_cell(cell + d)
+				if other_entry.is_empty():
+					continue
+				var other_item: ItemData = other_entry.get("item", null) as ItemData
+				if other_item == null or other_item == item:
+					continue
+				neighbor_items[other_item] = true
+		var neighbors: int = neighbor_items.size()
+
+		var kind: String = "basic"
+		var label: String = "Bazowa"
+		var color: Color = Color(0.98, 0.88, 0.42)
+		var dmg_base: float = 1.2
+		var max_bounces: int = 6
+		var speed_mult: float = 1.0
+		var pierce: int = 0
+		var shield_on_fire: int = 0
+		var heal_on_fire: float = 0.0
+		var splash_radius: float = 0.0
+
+		match item.slot_type:
+			ItemData.SlotType.WEAPON, ItemData.SlotType.DAGGER:
+				kind = "blade"
+				label = "Ostra"
+				color = Color(0.95, 0.78, 0.25)
+				dmg_base = 2.0
+				max_bounces = 6
+				speed_mult = 1.05
+				pierce = 1 if item.slot_type == ItemData.SlotType.DAGGER else 0
+			ItemData.SlotType.FLINT:
+				kind = "ember"
+				label = "Żar"
+				color = Color(1.0, 0.45, 0.18)
+				dmg_base = 1.6
+				max_bounces = 5
+				speed_mult = 1.0
+				splash_radius = 75.0
+			ItemData.SlotType.WHETSTONE:
+				kind = "heavy"
+				label = "Kamyk"
+				color = Color(0.75, 0.80, 0.88)
+				dmg_base = 2.4
+				max_bounces = 8
+				speed_mult = 0.92
+			ItemData.SlotType.ARMOR, ItemData.SlotType.HELM, ItemData.SlotType.OFFHAND, ItemData.SlotType.BUCKLER:
+				kind = "shield"
+				label = "Tarczowa"
+				color = Color(0.32, 0.72, 0.98)
+				dmg_base = 1.3
+				max_bounces = 6
+				speed_mult = 1.0
+				shield_on_fire = 1
+			ItemData.SlotType.BOOTS, ItemData.SlotType.ROPE, ItemData.SlotType.CARROT:
+				kind = "swift"
+				label = "Szybka"
+				color = Color(0.38, 0.86, 0.46)
+				dmg_base = 1.4
+				max_bounces = 9
+				speed_mult = 1.25
+			ItemData.SlotType.HERB:
+				kind = "vital"
+				label = "Ziołowa"
+				color = Color(0.45, 0.95, 0.72)
+				dmg_base = 1.3
+				max_bounces = 6
+				speed_mult = 1.0
+				heal_on_fire = 1.0
+			ItemData.SlotType.RING:
+				kind = "arcane"
+				label = "Runiczna"
+				color = Color(0.76, 0.48, 0.98)
+				dmg_base = 1.8
+				max_bounces = 7
+				speed_mult = 1.1
+				pierce = 1
+
+		var damage: float = dmg_base * (1.0 + 0.20 * float(neighbors)) * (1.0 + 0.20 * float(item.rarity))
+		max_bounces += neighbors
+
+		queue.append({
+			"kind": kind,
+			"label": label,
+			"color": color,
+			"damage": damage,
+			"max_bounces": max_bounces,
+			"speed_mult": speed_mult,
+			"pierce": pierce,
+			"shield_on_fire": shield_on_fire,
+			"heal_on_fire": heal_on_fire,
+			"splash_radius": splash_radius,
+			"neighbors": neighbors,
+			"source_name": item.display_name,
+		})
+
+	queue.append({
+		"kind": "basic",
+		"label": "Bazowa",
+		"color": Color(0.98, 0.88, 0.42),
+		"damage": 1.2,
+		"max_bounces": 6,
+		"speed_mult": 1.0,
+		"pierce": 0,
+		"shield_on_fire": 0,
+		"heal_on_fire": 0.0,
+		"splash_radius": 0.0,
+		"neighbors": 0,
+		"source_name": "Wyrzutnia",
+	})
+	return queue
 
 
 func trigger_single_entry(entry: Dictionary) -> void:
