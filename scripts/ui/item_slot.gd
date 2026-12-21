@@ -174,13 +174,8 @@ func _draw() -> void:
 		return
 
 	if item != null:
-		var show_mini: bool = (slot_kind == "stash")
-		if show_mini:
-			var rar_col: Color = ItemGlyphs.get_rarity_color(item.rarity)
-			ItemGlyphs.draw_mini_shape(self, item.get_grid_size(), Vector2(5.0, 5.0), 4.8, 1.2, rar_col, Color(0.902, 0.835, 0.706, 0.92))
-		var offset: Vector2 = Vector2(2.0, 2.0) if show_mini else Vector2.ZERO
-		var glyph_sz: float = clampf(min_dim * 0.74, 26.0, 42.0)
-		ItemGlyphs.draw_item_glyph(self, item.slot_type, size * 0.5 + offset, glyph_sz, Color(1.0, 1.0, 1.0, 1.0), item.rotation)
+		var glyph_sz: float = clampf(min_dim * 0.76, 28.0, 46.0)
+		ItemGlyphs.draw_item_glyph(self, item.slot_type, size * 0.5, glyph_sz, Color(1.0, 1.0, 1.0, 1.0), 0)
 		if _trigger_flash_timer > 0.0:
 			var fl: float = clampf(_trigger_flash_timer / 0.55, 0.0, 1.0)
 			var glow_rect := Rect2(Vector2.ZERO, size).grow((1.0 - fl) * 4.0)

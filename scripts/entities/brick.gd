@@ -193,8 +193,9 @@ func _draw() -> void:
 	var top_rect := Rect2(rect.position.x, rect.position.y, rect.size.x, maxf(10.0, rect.size.y - face_h))
 	var face_rect := Rect2(rect.position.x, top_rect.end.y, rect.size.x, face_h)
 
-	# Deep dark woodland drop shadow underneath
-	draw_rect(Rect2(rect.position.x + 3.5, rect.position.y + 5.0, rect.size.x, rect.size.y), Color(0.02, 0.03, 0.025, 0.48), true)
+	# Soft drop shadow underneath
+	var sh_col: Color = Color(0.173, 0.118, 0.086, 0.16) if _has_custom_texture else Color(0.02, 0.03, 0.025, 0.42)
+	draw_rect(Rect2(rect.position.x + 2.5, rect.position.y + 4.0, rect.size.x, rect.size.y), sh_col, true)
 
 	var fill_col: Color = _get_brick_fill_color()
 	if _flash_timer > 0.0:
@@ -203,14 +204,10 @@ func _draw() -> void:
 	var top_col: Color = fill_col.lightened(0.10)
 	var face_col: Color = fill_col.darkened(0.24)
 
-	# Woodland crate / log body + darker front lip (drawn as fallback when sprite texture is unavailable)
 	if _sprite == null or not _sprite.visible:
 		draw_rect(top_rect, top_col, true)
 		draw_rect(face_rect, face_col, true)
 		draw_line(Vector2(top_rect.position.x + 1.0, top_rect.end.y), Vector2(top_rect.end.x - 1.0, top_rect.end.y), EDGE_COLOR, 1.5)
-	else:
-		draw_rect(Rect2(rect.position.x + 1.0, rect.position.y + 1.0, rect.size.x - 2.0, 4.0), Color(1.0, 1.0, 1.0, 0.14), true)
-		draw_rect(face_rect, Color(0.0, 0.0, 0.0, 0.18), true)
 
 	if not _has_custom_texture:
 		# Dark woodgrain / diagonal hatching strokes across face
@@ -289,12 +286,19 @@ func _draw() -> void:
 	if is_marked:
 		draw_rect(rect.grow(2.5), Color(0.878, 0.659, 0.227, 0.85), false, 1.8)
 
-	# Clean ink outline
-	if _has_custom_texture:
-		draw_rect(rect, EDGE_COLOR, false, 2.2)
-	else:
+	# Clean ink outline only when using procedural fallback (crayon sprites keep free strokes outside outline!)
+	if not _has_custom_texture:
 		draw_rect(rect, EDGE_COLOR, false, 1.9)
 		draw_rect(Rect2(rect.position + Vector2(0.9, -0.7), rect.size), Color(EDGE_COLOR.r, EDGE_COLOR.g, EDGE_COLOR.b, 0.50), false, 1.1)
+
+	# Small HP counter in corner for multi-HP bricks
+	if max_hp > 1.0 and hp > 0.0:
+		var font: Font = ThemeDB.fallback_font
+		if font != null:
+			var hp_str: String = str(int(ceil(hp)))
+			var badge_pos := Vector2(rect.end.x - 13.0, rect.position.y + 14.0)
+			draw_circle(badge_pos + Vector2(2.0, -4.0), 8.5, Color(0.173, 0.118, 0.086, 0.80))
+			draw_string(font, badge_pos + Vector2(-4.0, 0.0), hp_str, HORIZONTAL_ALIGNMENT_CENTER, 12.0, 11, Color(1.0, 0.97, 0.86, 1.0))
 
 
 func _draw_woodland_scenery(rect: Rect2, c: Vector2) -> void:

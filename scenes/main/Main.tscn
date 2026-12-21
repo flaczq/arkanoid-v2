@@ -1,8 +1,9 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene load_steps=5 format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/main_controller.gd" id="1_main"]
 [ext_resource type="PackedScene" path="res://scenes/gameplay/Arena.tscn" id="2_arena"]
 [ext_resource type="Script" path="res://scripts/ui/inventory_panel.gd" id="3_inv"]
+[ext_resource type="Script" path="res://scripts/ui/card_hand_bar.gd" id="4_cards"]
 
 [node name="Main" type="Control"]
 layout_mode = 3
@@ -46,181 +47,13 @@ render_target_update_mode = 4
 
 [node name="Arena" parent="RootHBox/ArenaHost/SubViewportContainer/ArenaViewport" instance=ExtResource("2_arena")]
 
-[node name="IntermissionOverlay" type="PanelContainer" parent="RootHBox/ArenaHost"]
-visible = false
+[node name="CardHandBar" type="PanelContainer" parent="RootHBox/ArenaHost"]
 layout_mode = 0
-offset_left = 50.0
-offset_top = 130.0
-offset_right = 810.0
-offset_bottom = 590.0
-
-[node name="VBox" type="VBoxContainer" parent="RootHBox/ArenaHost/IntermissionOverlay"]
-layout_mode = 2
-theme_override_constants/separation = 12
-alignment = 1
-
-[node name="TitleLabel" type="Label" parent="RootHBox/ArenaHost/IntermissionOverlay/VBox"]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.173, 0.118, 0.086, 1)
-theme_override_font_sizes/font_size = 26
-text = "POKÓJ 1 OCZYSZCZONY"
-horizontal_alignment = 1
-
-[node name="SubLabel" type="Label" parent="RootHBox/ArenaHost/IntermissionOverlay/VBox"]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.173, 0.118, 0.086, 1)
-theme_override_font_sizes/font_size = 14
-text = "+2 pola plecaka"
-horizontal_alignment = 1
-
-[node name="SkillsHBox" type="HBoxContainer" parent="RootHBox/ArenaHost/IntermissionOverlay/VBox"]
-layout_mode = 2
-size_flags_vertical = 3
-theme_override_constants/separation = 14
-
-[node name="SkillCard1" type="PanelContainer" parent="RootHBox/ArenaHost/IntermissionOverlay/VBox/SkillsHBox"]
-custom_minimum_size = Vector2(0, 260)
-layout_mode = 2
-size_flags_horizontal = 3
-mouse_default_cursor_shape = 2
-
-[node name="VBox" type="VBoxContainer" parent="RootHBox/ArenaHost/IntermissionOverlay/VBox/SkillsHBox/SkillCard1"]
-layout_mode = 2
-mouse_filter = 2
-theme_override_constants/separation = 8
-alignment = 1
-
-[node name="KindLabel" type="Label" parent="RootHBox/ArenaHost/IntermissionOverlay/VBox/SkillsHBox/SkillCard1/VBox"]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.922, 0.643, 0.125, 1)
-theme_override_font_sizes/font_size = 11
-text = "AKTYWNA"
-horizontal_alignment = 1
-
-[node name="GlyphCenter" type="CenterContainer" parent="RootHBox/ArenaHost/IntermissionOverlay/VBox/SkillsHBox/SkillCard1/VBox"]
-custom_minimum_size = Vector2(64, 64)
-layout_mode = 2
-mouse_filter = 2
-
-[node name="NameLabel" type="Label" parent="RootHBox/ArenaHost/IntermissionOverlay/VBox/SkillsHBox/SkillCard1/VBox"]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.173, 0.118, 0.086, 1)
-theme_override_font_sizes/font_size = 18
-text = "Umiejętność 1"
-horizontal_alignment = 1
-autowrap_mode = 2
-
-[node name="DescLabel" type="Label" parent="RootHBox/ArenaHost/IntermissionOverlay/VBox/SkillsHBox/SkillCard1/VBox"]
-custom_minimum_size = Vector2(0, 36)
-layout_mode = 2
-theme_override_colors/font_color = Color(0.173, 0.118, 0.086, 1)
-theme_override_font_sizes/font_size = 13
-text = "Opis umiejętności"
-horizontal_alignment = 1
-autowrap_mode = 2
-
-[node name="KeyBadge" type="Label" parent="RootHBox/ArenaHost/IntermissionOverlay/VBox/SkillsHBox/SkillCard1/VBox"]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.173, 0.118, 0.086, 1)
-theme_override_font_sizes/font_size = 12
-text = "[1]"
-horizontal_alignment = 1
-
-[node name="SkillCard2" type="PanelContainer" parent="RootHBox/ArenaHost/IntermissionOverlay/VBox/SkillsHBox"]
-custom_minimum_size = Vector2(0, 260)
-layout_mode = 2
-size_flags_horizontal = 3
-mouse_default_cursor_shape = 2
-
-[node name="VBox" type="VBoxContainer" parent="RootHBox/ArenaHost/IntermissionOverlay/VBox/SkillsHBox/SkillCard2"]
-layout_mode = 2
-mouse_filter = 2
-theme_override_constants/separation = 8
-alignment = 1
-
-[node name="KindLabel" type="Label" parent="RootHBox/ArenaHost/IntermissionOverlay/VBox/SkillsHBox/SkillCard2/VBox"]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.247, 0.588, 0.871, 1)
-theme_override_font_sizes/font_size = 11
-text = "PASYWNA"
-horizontal_alignment = 1
-
-[node name="GlyphCenter" type="CenterContainer" parent="RootHBox/ArenaHost/IntermissionOverlay/VBox/SkillsHBox/SkillCard2/VBox"]
-custom_minimum_size = Vector2(64, 64)
-layout_mode = 2
-mouse_filter = 2
-
-[node name="NameLabel" type="Label" parent="RootHBox/ArenaHost/IntermissionOverlay/VBox/SkillsHBox/SkillCard2/VBox"]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.173, 0.118, 0.086, 1)
-theme_override_font_sizes/font_size = 18
-text = "Umiejętność 2"
-horizontal_alignment = 1
-autowrap_mode = 2
-
-[node name="DescLabel" type="Label" parent="RootHBox/ArenaHost/IntermissionOverlay/VBox/SkillsHBox/SkillCard2/VBox"]
-custom_minimum_size = Vector2(0, 36)
-layout_mode = 2
-theme_override_colors/font_color = Color(0.173, 0.118, 0.086, 1)
-theme_override_font_sizes/font_size = 13
-text = "Opis umiejętności"
-horizontal_alignment = 1
-autowrap_mode = 2
-
-[node name="KeyBadge" type="Label" parent="RootHBox/ArenaHost/IntermissionOverlay/VBox/SkillsHBox/SkillCard2/VBox"]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.173, 0.118, 0.086, 1)
-theme_override_font_sizes/font_size = 12
-text = "[2]"
-horizontal_alignment = 1
-
-[node name="SkillCard3" type="PanelContainer" parent="RootHBox/ArenaHost/IntermissionOverlay/VBox/SkillsHBox"]
-custom_minimum_size = Vector2(0, 260)
-layout_mode = 2
-size_flags_horizontal = 3
-mouse_default_cursor_shape = 2
-
-[node name="VBox" type="VBoxContainer" parent="RootHBox/ArenaHost/IntermissionOverlay/VBox/SkillsHBox/SkillCard3"]
-layout_mode = 2
-mouse_filter = 2
-theme_override_constants/separation = 8
-alignment = 1
-
-[node name="KindLabel" type="Label" parent="RootHBox/ArenaHost/IntermissionOverlay/VBox/SkillsHBox/SkillCard3/VBox"]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.239, 0.659, 0.357, 1)
-theme_override_font_sizes/font_size = 11
-text = "ULEPSZENIE"
-horizontal_alignment = 1
-
-[node name="GlyphCenter" type="CenterContainer" parent="RootHBox/ArenaHost/IntermissionOverlay/VBox/SkillsHBox/SkillCard3/VBox"]
-custom_minimum_size = Vector2(64, 64)
-layout_mode = 2
-mouse_filter = 2
-
-[node name="NameLabel" type="Label" parent="RootHBox/ArenaHost/IntermissionOverlay/VBox/SkillsHBox/SkillCard3/VBox"]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.173, 0.118, 0.086, 1)
-theme_override_font_sizes/font_size = 18
-text = "Umiejętność 3"
-horizontal_alignment = 1
-autowrap_mode = 2
-
-[node name="DescLabel" type="Label" parent="RootHBox/ArenaHost/IntermissionOverlay/VBox/SkillsHBox/SkillCard3/VBox"]
-custom_minimum_size = Vector2(0, 36)
-layout_mode = 2
-theme_override_colors/font_color = Color(0.173, 0.118, 0.086, 1)
-theme_override_font_sizes/font_size = 13
-text = "Opis umiejętności"
-horizontal_alignment = 1
-autowrap_mode = 2
-
-[node name="KeyBadge" type="Label" parent="RootHBox/ArenaHost/IntermissionOverlay/VBox/SkillsHBox/SkillCard3/VBox"]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.173, 0.118, 0.086, 1)
-theme_override_font_sizes/font_size = 12
-text = "[3]"
-horizontal_alignment = 1
+offset_left = 10.0
+offset_top = 598.0
+offset_right = 850.0
+offset_bottom = 716.0
+script = ExtResource("4_cards")
 
 [node name="GameOverOverlay" type="ColorRect" parent="RootHBox/ArenaHost"]
 visible = false
@@ -254,24 +87,21 @@ alignment = 1
 [node name="TitleLabel" type="Label" parent="RootHBox/ArenaHost/GameOverOverlay/Center/GameOverCard/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.859, 0.267, 0.275, 1)
-theme_override_font_sizes/font_size = 40
+theme_override_font_sizes/font_size = 38
 text = "PORAŻKA!"
 horizontal_alignment = 1
 
 [node name="StatsLabel" type="Label" parent="RootHBox/ArenaHost/GameOverOverlay/Center/GameOverCard/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.173, 0.118, 0.086, 1)
-theme_override_font_sizes/font_size = 22
-text = "Pokój: 1   •   Wynik: 0"
+theme_override_font_sizes/font_size = 20
+text = "Okrążenie: 1   •   Wynik: 0"
 horizontal_alignment = 1
 
 [node name="RestartButton" type="Button" parent="RootHBox/ArenaHost/GameOverOverlay/Center/GameOverCard/VBox"]
 layout_mode = 2
 focus_mode = 0
-theme_override_colors/font_color = Color(0.173, 0.118, 0.086, 1)
-theme_override_colors/font_hover_color = Color(0.173, 0.118, 0.086, 1)
-theme_override_colors/font_pressed_color = Color(0.173, 0.118, 0.086, 1)
-text = "ZAGRAJ PONOWNIE"
+text = "NOWA WYPRAWA"
 
 [node name="VictoryOverlay" type="ColorRect" parent="RootHBox/ArenaHost"]
 visible = false
@@ -294,7 +124,7 @@ grow_vertical = 2
 mouse_filter = 2
 
 [node name="VictoryCard" type="PanelContainer" parent="RootHBox/ArenaHost/VictoryOverlay/Center"]
-custom_minimum_size = Vector2(450, 270)
+custom_minimum_size = Vector2(460, 260)
 layout_mode = 2
 
 [node name="VBox" type="VBoxContainer" parent="RootHBox/ArenaHost/VictoryOverlay/Center/VictoryCard"]
@@ -313,15 +143,14 @@ horizontal_alignment = 1
 layout_mode = 2
 theme_override_colors/font_color = Color(0.173, 0.118, 0.086, 1)
 theme_override_font_sizes/font_size = 18
-text = "Poziom 1: Leśna Polana ukończony!"
+text = "Opancerzony Boss pokonany!"
 horizontal_alignment = 1
 
 [node name="StatsLabel" type="Label" parent="RootHBox/ArenaHost/VictoryOverlay/Center/VictoryCard/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.173, 0.118, 0.086, 1)
 theme_override_font_sizes/font_size = 16
-text = "Pokoje: 3/3   •   Wynik: 0
-HP: 0/0   •   Aktywne komba: 0   •   Przedmioty: 0"
+text = "Okrążenia: 0   •   Wynik: 0   •   Kafelki: 0"
 horizontal_alignment = 1
 
 [node name="ButtonsHBox" type="HBoxContainer" parent="RootHBox/ArenaHost/VictoryOverlay/Center/VictoryCard/VBox"]
@@ -332,18 +161,12 @@ alignment = 1
 [node name="PlayAgainButton" type="Button" parent="RootHBox/ArenaHost/VictoryOverlay/Center/VictoryCard/VBox/ButtonsHBox"]
 layout_mode = 2
 focus_mode = 0
-theme_override_colors/font_color = Color(0.173, 0.118, 0.086, 1)
-theme_override_colors/font_hover_color = Color(0.173, 0.118, 0.086, 1)
-theme_override_colors/font_pressed_color = Color(0.173, 0.118, 0.086, 1)
-text = "ZAGRAJ PONOWNIE"
+text = "NOWA WYPRAWA"
 
 [node name="EndlessButton" type="Button" parent="RootHBox/ArenaHost/VictoryOverlay/Center/VictoryCard/VBox/ButtonsHBox"]
 layout_mode = 2
 focus_mode = 0
-theme_override_colors/font_color = Color(0.173, 0.118, 0.086, 1)
-theme_override_colors/font_hover_color = Color(0.173, 0.118, 0.086, 1)
-theme_override_colors/font_pressed_color = Color(0.173, 0.118, 0.086, 1)
-text = "TRYB NIESKOŃCZONY"
+text = "KONTYNUUJ PĘTLĘ"
 
 [node name="InventoryPanel" type="PanelContainer" parent="RootHBox"]
 custom_minimum_size = Vector2(420, 720)
@@ -354,18 +177,23 @@ script = ExtResource("3_inv")
 layout_mode = 0
 offset_left = 874.0
 offset_top = 668.0
-offset_right = 1268.0
+offset_right = 1266.0
 offset_bottom = 708.0
 theme_override_constants/separation = 6
 alignment = 2
+
+[node name="AutoPauseBtn" type="Button" parent="ControlsBar"]
+custom_minimum_size = Vector2(88, 38)
+layout_mode = 2
+focus_mode = 0
+tooltip_text = "Automatyczna pauza po każdym okrążeniu"
+theme_override_font_sizes/font_size = 14
+text = "Auto⏸"
 
 [node name="Speed1xBtn" type="Button" parent="ControlsBar"]
 custom_minimum_size = Vector2(56, 38)
 layout_mode = 2
 focus_mode = 0
-theme_override_colors/font_color = Color(0.173, 0.118, 0.086, 1)
-theme_override_colors/font_hover_color = Color(0.173, 0.118, 0.086, 1)
-theme_override_colors/font_pressed_color = Color(0.173, 0.118, 0.086, 1)
 theme_override_font_sizes/font_size = 16
 text = "1×"
 
@@ -373,9 +201,6 @@ text = "1×"
 custom_minimum_size = Vector2(56, 38)
 layout_mode = 2
 focus_mode = 0
-theme_override_colors/font_color = Color(0.173, 0.118, 0.086, 1)
-theme_override_colors/font_hover_color = Color(0.173, 0.118, 0.086, 1)
-theme_override_colors/font_pressed_color = Color(0.173, 0.118, 0.086, 1)
 theme_override_font_sizes/font_size = 16
 text = "2×"
 
@@ -383,9 +208,6 @@ text = "2×"
 custom_minimum_size = Vector2(56, 38)
 layout_mode = 2
 focus_mode = 0
-theme_override_colors/font_color = Color(0.173, 0.118, 0.086, 1)
-theme_override_colors/font_hover_color = Color(0.173, 0.118, 0.086, 1)
-theme_override_colors/font_pressed_color = Color(0.173, 0.118, 0.086, 1)
 theme_override_font_sizes/font_size = 16
 text = "⏸"
 
@@ -433,47 +255,9 @@ alignment = 1
 [node name="ResumeButton" type="Button" parent="PauseOverlay/Center/PauseCard/VBox/ButtonsHBox"]
 layout_mode = 2
 focus_mode = 0
-theme_override_colors/font_color = Color(0.173, 0.118, 0.086, 1)
-theme_override_colors/font_hover_color = Color(0.173, 0.118, 0.086, 1)
-theme_override_colors/font_pressed_color = Color(0.173, 0.118, 0.086, 1)
-text = "WZNÓW [ESC]"
+text = "WZNÓW [SPACJA]"
 
 [node name="NewRunButton" type="Button" parent="PauseOverlay/Center/PauseCard/VBox/ButtonsHBox"]
 layout_mode = 2
 focus_mode = 0
-theme_override_colors/font_color = Color(0.173, 0.118, 0.086, 1)
-theme_override_colors/font_hover_color = Color(0.173, 0.118, 0.086, 1)
-theme_override_colors/font_pressed_color = Color(0.173, 0.118, 0.086, 1)
-text = "NOWA GRA"
-
-[node name="StyleSwitcher" type="HBoxContainer" parent="RootHBox/ArenaHost"]
-layout_mode = 0
-offset_left = 12.0
-offset_top = 682.0
-offset_right = 122.0
-offset_bottom = 712.0
-theme_override_constants/separation = 4
-
-[node name="S1Btn" type="Button" parent="RootHBox/ArenaHost/StyleSwitcher"]
-custom_minimum_size = Vector2(30, 28)
-layout_mode = 2
-tooltip_text = "Styl S1: Drewniana Kładka"
-focus_mode = 0
-theme_override_font_sizes/font_size = 12
-text = "S1"
-
-[node name="W1Btn" type="Button" parent="RootHBox/ArenaHost/StyleSwitcher"]
-custom_minimum_size = Vector2(32, 28)
-layout_mode = 2
-tooltip_text = "W1: Cel 2D"
-focus_mode = 0
-theme_override_font_sizes/font_size = 12
-text = "W1"
-
-[node name="W5Btn" type="Button" parent="RootHBox/ArenaHost/StyleSwitcher"]
-custom_minimum_size = Vector2(32, 28)
-layout_mode = 2
-tooltip_text = "W5: Gwasz"
-focus_mode = 0
-theme_override_font_sizes/font_size = 12
-text = "W5"
+text = "NOWA WYPRAWA"

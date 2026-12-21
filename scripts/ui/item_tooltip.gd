@@ -554,6 +554,55 @@ func _make_combo_bonus_pill(text_val: String) -> PanelContainer:
 	return pill
 
 
+func show_for_tile_card(card: TileCardData, target_global_pos: Vector2) -> void:
+	if card == null:
+		hide_tooltip()
+		return
+	_apply_parchment_card_style()
+	var ac: Color = card.accent_color
+
+	var header_sb := StyleBoxFlat.new()
+	header_sb.bg_color = Color(ac.r, ac.g, ac.b, 0.16)
+	header_sb.border_color = ac
+	header_sb.set_border_width_all(2)
+	header_sb.set_corner_radius_all(7)
+	header_sb.content_margin_left = 10
+	header_sb.content_margin_right = 10
+	header_sb.content_margin_top = 7
+	header_sb.content_margin_bottom = 7
+	_header_panel.add_theme_stylebox_override("panel", header_sb)
+
+	_glyph_box.visible = false
+	_shape_box.visible = false
+	_name_label.text = card.title
+	_name_label.add_theme_color_override("font_color", Color(0.173, 0.118, 0.086, 1.0))
+	_subtitle_label.text = "%s  •  +%d%% Pasek Bossa" % [card.category, int(round(card.boss_fill))]
+	_subtitle_label.add_theme_color_override("font_color", ac.darkened(0.25))
+	_subtitle_label.visible = true
+	_header_sep.color = Color(ac.r, ac.g, ac.b, 0.45)
+	_header_sep.visible = true
+
+	_clear_mods_box()
+	var desc_rtl := _make_rich_label(14, Color(0.173, 0.118, 0.086, 1.0))
+	desc_rtl.text = card.full_desc
+	_mods_box.add_child(desc_rtl)
+
+	if not card.synergy_hint.is_empty():
+		_synergy_sep.color = Color(ac.r, ac.g, ac.b, 0.45)
+		_synergy_sep.visible = true
+		_synergy_label.text = "[color=#6B4E24][b]Synergia:[/b] %s[/color]" % card.synergy_hint
+		_synergy_label.visible = true
+	else:
+		_synergy_sep.visible = false
+		_synergy_label.visible = false
+
+	visible = true
+	size = Vector2(TOOLTIP_WIDTH, 0.0)
+	reset_size()
+	_reposition(target_global_pos)
+	call_deferred("_reposition", target_global_pos)
+
+
 func _reposition(target_global_pos: Vector2) -> void:
 	if not visible:
 		return

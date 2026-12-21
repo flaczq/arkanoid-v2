@@ -9,18 +9,18 @@ signal aegis_blocked
 const EDGE_COLOR: Color = Color(0.173, 0.118, 0.086, 1.0)
 const SHIELD_AZURE: Color = Color(0.20, 0.40, 0.65, 1.0)
 
-var bounds_left: float = 22.0
-var bounds_right: float = 838.0
-var bounds_top: float = 68.0
-var bounds_bottom: float = 702.0
+var bounds_left: float = 36.0
+var bounds_right: float = 824.0
+var bounds_top: float = 42.0
+var bounds_bottom: float = 588.0
 
-var paddle_width: float = 96.0
-var paddle_height: float = 22.0
-var move_speed: float = 310.0
+var paddle_width: float = 108.0
+var paddle_height: float = 26.0
+var move_speed: float = 340.0
 var facing_dir: Vector2 = Vector2.UP
 
-var max_hp: float = 10.0
-var hp: float = 10.0
+var max_hp: float = 14.0
+var hp: float = 14.0
 var shield_hp: int = 0
 var has_aegis_shield: bool = false
 
@@ -43,7 +43,7 @@ func set_prototype_texture(
 	diffuse: Texture2D,
 	_normal: Texture2D = null,
 	_specular: Texture2D = null,
-	filter_mode: int = CanvasItem.TEXTURE_FILTER_PARENT_NODE
+	filter_mode: int = CanvasItem.TEXTURE_FILTER_LINEAR
 ) -> void:
 	if _sprite == null:
 		return
@@ -68,7 +68,10 @@ func _update_sprite_visual() -> void:
 	var tex_h: float = maxf(float(_sprite.texture.get_height()), 1.0)
 	var stretch_x: float = 1.0 + _squash_t * 0.14
 	var stretch_y: float = 1.0 - _squash_t * 0.18
-	_sprite.scale = Vector2((paddle_width * 1.12 * stretch_x) / tex_w, (paddle_height * 1.45 * stretch_y) / tex_h)
+	# Keep generous fit for 6% crayon stroke margin without ugly distortion
+	var target_w: float = paddle_width * 1.18 * stretch_x
+	var target_h: float = paddle_height * 1.55 * stretch_y
+	_sprite.scale = Vector2(target_w / tex_w, target_h / tex_h)
 	_sprite.modulate = Color(1.0, 0.90, 0.82, 1.0) if _flash_timer > 0.0 else Color.WHITE
 
 
@@ -88,7 +91,7 @@ func apply_stats(stats: HeroStats) -> void:
 func reset_full(stats: HeroStats) -> void:
 	apply_stats(stats)
 	hp = max_hp
-	shield_hp = 0
+	shield_hp = stats.shield_per_loop
 	has_aegis_shield = false
 	_invuln_timer = 0.0
 	_flash_timer = 0.0
@@ -96,6 +99,15 @@ func reset_full(stats: HeroStats) -> void:
 	facing_dir = Vector2.UP
 	shield_changed.emit(shield_hp)
 	_update_sprite_visual()
+	queue_redraw()
+
+
+func set_shield(amount: int) -> void:
+	var clamped: int = maxi(0, amount)
+	if shield_hp == clamped:
+		return
+	shield_hp = clamped
+	shield_changed.emit(shield_hp)
 	queue_redraw()
 
 
@@ -142,22 +154,34 @@ func trigger_strike_arc(dir: Vector2) -> void:
 	queue_redraw()
 
 
-func step_launcher(delta: float, aim_dir: Vector2, move_axis: float = 0.0, target_mouse_x: float = NAN) -> void:
+func step_auto_paddle(delta: float, desired_x: float, aim_dir: Vector2) -> void:
 	if _invuln_timer > 0.0:
 		_invuln_timer = maxf(0.0, _invuln_timer - delta)
 	if _flash_timer > 0.0:
 		_flash_timer = maxf(0.0, _flash_timer - delta)
 	if _squash_t > 0.0:
 		_squash_t = maxf(0.0, _squash_t - delta * 6.5)
-	if absf(move_axis) > 0.01:
-		position.x += move_axis * move_speed * delta
-	elif not is_nan(target_mouse_x):
-		position.x = move_toward(position.x, target_mouse_x, move_speed * 1.35 * delta)
+
+	var clamped_target: float = clampf(
+		desired_x,
+		bounds_left + paddle_width * 0.5 + 8.0,
+		bounds_right - paddle_width * 0.5 - 8.0
+	)
+	position.x = move_toward(position.x, clamped_target, move_speed * delta)
 	position.x = clampf(position.x, bounds_left + paddle_width * 0.5 + 8.0, bounds_right - paddle_width * 0.5 - 8.0)
 	if aim_dir.length_squared() > 0.001:
 		facing_dir = aim_dir.normalized()
 	_update_sprite_visual()
 	queue_redraw()
+
+
+func step_launcher(delta: float, aim_dir: Vector2, move_axis: float = 0.0, target_mouse_x: float = NAN) -> void:
+	var target: float = position.x
+	if absf(move_axis) > 0.01:
+		target = position.x + move_axis * move_speed * delta
+	elif not is_nan(target_mouse_x):
+		target = target_mouse_x
+	step_auto_paddle(delta, target, aim_dir)
 
 
 func take_damage(amount: float) -> int:
@@ -170,19 +194,19 @@ func take_damage(amount: float) -> int:
 		dmg_left -= absorbed
 		shield_changed.emit(shield_hp)
 		if dmg_left <= 0:
-			_invuln_timer = 0.45
+			_invuln_timer = 0.35
 			_flash_timer = 0.12
 			queue_redraw()
 			return 0
 	if has_aegis_shield:
 		has_aegis_shield = false
-		_invuln_timer = 0.65
+		_invuln_timer = 0.55
 		_flash_timer = 0.12
 		aegis_blocked.emit()
 		queue_redraw()
 		return 0
 	hp = maxf(0.0, hp - float(dmg_left))
-	_invuln_timer = 0.85
+	_invuln_timer = 0.45
 	_flash_timer = 0.14
 	damaged.emit(dmg_left, hp, max_hp)
 	if hp <= 0.0:
@@ -193,7 +217,7 @@ func take_damage(amount: float) -> int:
 
 func _draw() -> void:
 	if _invuln_timer > 0.0 and int(_invuln_timer * 18.0) % 2 == 1:
-		modulate.a = 0.45
+		modulate.a = 0.5
 	else:
 		modulate.a = 1.0
 
@@ -203,11 +227,11 @@ func _draw() -> void:
 	var ph: float = paddle_height * stretch_y
 	var rect := Rect2(-pw * 0.5, -ph * 0.5, pw, ph)
 
-	draw_rect(Rect2(rect.position.x + 2.0, rect.position.y + 5.0, pw, ph), Color(0.08, 0.06, 0.04, 0.34), true)
+	draw_rect(Rect2(rect.position.x + 2.0, rect.position.y + 5.0, pw, ph), Color(0.17, 0.12, 0.09, 0.24), true)
 
 	if shield_hp > 0 or has_aegis_shield:
-		draw_rect(rect.grow(5.0), Color(SHIELD_AZURE.r, SHIELD_AZURE.g, SHIELD_AZURE.b, 0.24), true)
-		draw_rect(rect.grow(5.0), Color(0.45, 0.80, 0.98, 0.88), false, 2.2)
+		draw_rect(rect.grow(5.0), Color(SHIELD_AZURE.r, SHIELD_AZURE.g, SHIELD_AZURE.b, 0.20), true)
+		draw_rect(rect.grow(5.0), Color(0.45, 0.80, 0.98, 0.85), false, 2.2)
 
 	if _sprite == null or not _sprite.visible:
 		var wood_main: Color = Color(0.98, 0.94, 0.86, 1.0) if _flash_timer > 0.0 else Color(0.76, 0.52, 0.28, 1.0)
@@ -216,10 +240,8 @@ func _draw() -> void:
 		draw_rect(rect, wood_main, true)
 		draw_rect(Rect2(rect.position.x, rect.position.y, pw, ph * 0.42), wood_top, true)
 		draw_rect(Rect2(rect.position.x, rect.end.y - 4.0, pw, 4.0), wood_dark, true)
-		draw_line(Vector2(rect.position.x + 12.0, -2.0), Vector2(rect.end.x - 12.0, -2.0), Color(wood_dark.r, wood_dark.g, wood_dark.b, 0.45), 1.4)
-		draw_line(Vector2(rect.position.x + 16.0, 4.0), Vector2(rect.end.x - 18.0, 4.0), Color(wood_dark.r, wood_dark.g, wood_dark.b, 0.38), 1.2)
-		draw_rect(Rect2(rect.position.x, rect.position.y, 8.0, ph), wood_dark, true)
-		draw_rect(Rect2(rect.end.x - 8.0, rect.position.y, 8.0, ph), wood_dark, true)
+		draw_rect(Rect2(rect.position.x, rect.position.y, 10.0, ph), Color(0.89, 0.36, 0.31, 1.0), true)
+		draw_rect(Rect2(rect.end.x - 10.0, rect.position.y, 10.0, ph), Color(0.89, 0.36, 0.31, 1.0), true)
 		draw_rect(rect, EDGE_COLOR, false, 2.2)
 
 		var look: Vector2 = facing_dir.normalized() * 1.8

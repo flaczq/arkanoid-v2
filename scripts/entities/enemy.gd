@@ -25,6 +25,7 @@ var battle_attack_interval: float = 2.5
 var battle_damage: float = 2.0
 var score_value: int = 250
 
+var home_pos: Vector2 = Vector2.ZERO
 var patrol_min_x: float = 165.0
 var patrol_max_x: float = 695.0
 var fire_rate_mult: float = 1.0
@@ -93,17 +94,13 @@ func _update_sprite_visual() -> void:
 		_sprite.modulate = Color.WHITE.lerp(Color(0.20, 0.26, 0.32, 0.50), shadow_factor)
 
 
-func set_shadow_target(target_shadow: float, delta: float) -> void:
-	if _reveal_timer > 0.0:
-		_reveal_timer = maxf(0.0, _reveal_timer - delta)
-		shadow_factor = lerpf(shadow_factor, 0.0, clampf(delta * 4.5, 0.0, 1.0))
-	else:
-		shadow_factor = lerpf(shadow_factor, clampf(target_shadow, 0.0, 1.0), clampf(delta * 4.5, 0.0, 1.0))
+func set_shadow_target(_target_shadow: float, _delta: float) -> void:
+	shadow_factor = 0.0
 	_update_sprite_visual()
-	queue_redraw()
 
 
 func set_home_pos(pos: Vector2) -> void:
+	home_pos = pos
 	position = pos
 
 
@@ -111,43 +108,44 @@ func setup(p_type: Archetype, wave_num: int, p_gentle: bool = false) -> void:
 	archetype = p_type
 	gentle_mode = p_gentle
 	level = wave_num
+	home_pos = position
 	match archetype:
 		Archetype.FOX:
-			display_name = "DZIKI LIS"
+			display_name = "KOSTKA FURIAT"
 			radius = 28.0
 			encounter_radius = 86.0
-			max_hp = 10.0 + float(wave_num - 1) * 4.0
+			max_hp = 5.0 + float(wave_num - 1) * 2.0
 			battle_attack_interval = 2.3
-			battle_damage = 2.0
-			move_speed = 34.0
+			battle_damage = 1.0
+			move_speed = 28.0
 			contact_damage = 1.0
-			projectile_damage = 1.0
+			projectile_damage = 1.0 + floorf(float(maxi(0, wave_num - 1)) / 4.0)
 			_shoot_cd = 3.4 if gentle_mode else randf_range(2.8, 3.6)
-			score_value = 250 * wave_num
+			score_value = 180 * wave_num
 		Archetype.BADGER:
-			display_name = "LEŚNY BORSUK"
+			display_name = "KOSTKA STRZELEC"
 			radius = 30.0
 			encounter_radius = 88.0
-			max_hp = 14.0 + float(wave_num - 1) * 5.0
+			max_hp = 8.0 + float(wave_num - 1) * 2.5
 			battle_attack_interval = 2.9
-			battle_damage = 3.0
-			move_speed = 26.0
+			battle_damage = 2.0
+			move_speed = 22.0
 			contact_damage = 1.0
-			projectile_damage = 1.0
+			projectile_damage = 1.0 + floorf(float(maxi(0, wave_num - 1)) / 3.0)
 			_shoot_cd = randf_range(2.8, 3.8)
 			_patrol_dir = 1.0 if randf() < 0.5 else -1.0
-			score_value = 320 * wave_num
+			score_value = 260 * wave_num
 		Archetype.BOAR_BOSS:
-			display_name = "BOSS: DZIKI KNUR"
-			radius = 40.0
+			display_name = "OPANCERZONY BOSS"
+			radius = 42.0
 			encounter_radius = 104.0
-			max_hp = 22.0 + float(wave_num - 1) * 8.0
+			max_hp = 24.0 + float(wave_num) * 3.0
 			battle_attack_interval = 2.7
-			battle_damage = float(3 + int(floor(float(wave_num - 1) * 0.5)))
+			battle_damage = float(2 + int(floor(float(wave_num - 1) * 0.4)))
 			move_speed = 24.0
 			contact_damage = 2.0
-			projectile_damage = 1.0
-			_shoot_cd = 2.8
+			projectile_damage = 2.0
+			_shoot_cd = 2.6
 			patrol_min_x = 180.0
 			patrol_max_x = 680.0
 			score_value = 1000 * wave_num
@@ -214,10 +212,14 @@ func step_idle_salvo(delta: float, hero_pos: Vector2, bounds: Rect2) -> void:
 		position += _recoil * delta * 8.0
 		_recoil = _recoil.lerp(Vector2.ZERO, clampf(delta * 12.0, 0.0, 1.0))
 
-	var min_x: float = bounds.position.x + radius + 18.0
-	var max_x: float = bounds.end.x - radius - 18.0
+	# Gentle sway around home_pos so enemies stay neatly inside their Loop Hero grid cell
+	var min_x: float = maxf(bounds.position.x + radius + 14.0, home_pos.x - 18.0)
+	var max_x: float = minf(bounds.end.x - radius - 14.0, home_pos.x + 18.0)
+	if archetype == Archetype.BOAR_BOSS:
+		min_x = bounds.position.x + radius + 48.0
+		max_x = bounds.end.x - radius - 48.0
 	if max_x > min_x:
-		var spd: float = maxf(move_speed * 0.28, 10.0)
+		var spd: float = maxf(move_speed * 0.45, 10.0)
 		position.x += _patrol_dir * spd * delta
 		if position.x >= max_x:
 			position.x = max_x

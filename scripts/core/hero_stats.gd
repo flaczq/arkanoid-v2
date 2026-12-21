@@ -1,16 +1,19 @@
 class_name HeroStats
 extends RefCounted
 
-const BASE_MAX_HP: float = 10.0
-const BASE_ATTACK: float = 1.0
-const BASE_MOVE_SPEED: float = 3.0
+const BASE_MAX_HP: float = 14.0
+const BASE_ATTACK: float = 2.0
+const BASE_MOVE_SPEED: float = 4.0
+const BASE_BALLS: int = 1
+const BASE_BOUNCES: int = 8
+const BASE_SHIELD_PER_LOOP: int = 0
 const SPEED_PX_PER_POINT: float = 14.0
 const BASE_ATTACK_RANGE: float = 68.0
 const BASE_ATTACK_INTERVAL: float = 1.05
 const RANGE_PX_PER_TIER: float = 22.0
 const BASE_FIRE_INTERVAL: float = 1.05
-const BASE_LOOT_CHANCE: float = 0.18
-const BASE_MAP_HEAL: float = 3.0
+const BASE_LOOT_CHANCE: float = 0.22
+const BASE_MAP_HEAL: float = 2.0
 
 var max_hp: float = BASE_MAX_HP
 var attack_damage: float = BASE_ATTACK
@@ -27,6 +30,18 @@ var bonus_hp: float = 0.0
 var bonus_attack: float = 0.0
 var bonus_speed: float = 0.0
 
+# Loop Hero Arkanoid stats
+var balls_per_salvo: int = BASE_BALLS
+var max_bounces: int = BASE_BOUNCES
+var shield_per_loop: int = BASE_SHIELD_PER_LOOP
+var regen_per_loop: int = 0
+var splash_radius: float = 0.0
+var board_meadow_heal: int = 0
+var board_forge_atk: int = 0
+var board_quarry_hp: int = 0
+var board_beacon_bounces: int = 0
+var board_beacon_count: int = 0
+
 var highest_rarity: int = ItemData.Rarity.NORMAL
 
 # Equipped gear flags
@@ -36,7 +51,7 @@ var has_armor: bool = false
 var has_helm: bool = false
 var has_offhand: bool = false
 
-# Perks & active skills
+# Compatibility fields
 var has_dodge_roll: bool = false
 var dodge_roll_rank: int = 0
 var has_double_shot: bool = false
@@ -52,7 +67,6 @@ var acquired_skills: Dictionary = {}
 var skill_tags: Array[Dictionary] = []
 var active_perks: PackedStringArray = PackedStringArray()
 
-# Gear Series & Relic Combos
 var active_series: Array[Dictionary] = []
 var active_combos: Array[Dictionary] = []
 var synergy_links: Array[Dictionary] = []
@@ -60,14 +74,13 @@ var item_star_hits: Dictionary = {}
 var relic_amps: Dictionary = {}
 var relic_combo_ids: Dictionary = {}
 
-# Legacy compatibility fields
 var armor: float = 0.0
-var paddle_width: float = 96.0
+var paddle_width: float = 104.0
 var orb_damage: float = BASE_ATTACK
-var orb_speed: float = 245.0
+var orb_speed: float = 340.0
 var orb_size_mult: float = 1.0
-var crit_chance: float = 0.0
-var crit_mult: float = 1.5
+var crit_chance: float = 0.08
+var crit_mult: float = 1.65
 var strike_radius: float = 24.0
 var echo_orb_chance: float = 0.0
 var pierce_count: int = 0
@@ -82,249 +95,97 @@ var has_ram_aegis: bool = false
 
 
 func get_move_speed_px() -> float:
-	return clampf(move_speed * SPEED_PX_PER_POINT, 28.0, 224.0)
+	return clampf(move_speed * SPEED_PX_PER_POINT, 40.0, 260.0)
 
 
 func get_paddle_speed_px() -> float:
-	return clampf(210.0 + move_speed * 32.0, 180.0, 620.0)
+	return clampf(240.0 + move_speed * 34.0, 220.0, 620.0)
 
 
 func recalculate(equipped: Dictionary) -> void:
-	recalculate_from_loadout(equipped, [], {})
+	recalculate_loop_hero(equipped, {})
 
 
-func recalculate_from_grid(placed_items: Array[Dictionary], skills: Dictionary = {}) -> void:
-	recalculate_from_loadout({}, placed_items, skills)
+func recalculate_from_grid(placed_items: Array[Dictionary], _skills: Dictionary = {}) -> void:
+	var gear: Dictionary = {}
+	for i in placed_items.size():
+		gear[str(i)] = placed_items[i].get("item", null)
+	recalculate_loop_hero(gear, {})
 
 
-func recalculate_from_loadout(_gear_slots: Dictionary, placed_items: Array[Dictionary], skills: Dictionary = {}) -> void:
+func recalculate_from_loadout(gear_slots: Dictionary, _placed_items: Array[Dictionary] = [], _skills: Dictionary = {}) -> void:
+	recalculate_loop_hero(gear_slots, {})
+
+
+func recalculate_loop_hero(gear_slots: Dictionary, board_bonuses: Dictionary = {}) -> void:
 	max_hp = BASE_MAX_HP
 	attack_damage = BASE_ATTACK
 	move_speed = BASE_MOVE_SPEED
-	bonus_range_tiers = 0
-	loot_chance = BASE_LOOT_CHANCE
-	map_heal = BASE_MAP_HEAL
+	balls_per_salvo = BASE_BALLS
+	max_bounces = BASE_BOUNCES
+	shield_per_loop = BASE_SHIELD_PER_LOOP
+	regen_per_loop = 0
+	pierce_count = 0
+	splash_radius = 0.0
+	crit_chance = 0.08
+	life_leech_per_kill = 0.0
 	highest_rarity = ItemData.Rarity.NORMAL
 
-	has_weapon = false
-	has_boots = false
-	has_armor = false
-	has_helm = false
-	has_offhand = false
-	has_dodge_roll = false
-	dodge_roll_rank = 0
-	has_double_shot = false
-	has_auto_shield = false
-	auto_shield_rank = 0
-	has_ricochet = false
-	has_shockwave = false
-	shockwave_rank = 0
-	has_blade_throw = false
-	blade_throw_rank = 0
-	life_leech_per_kill = 0.0
-	acquired_skills = skills.duplicate(true)
-	skill_tags.clear()
+	var extra_paddle_w: float = 0.0
+	var gear_speed_mult: float = 1.0
 
-	active_perks.clear()
-	active_series.clear()
-	active_combos.clear()
-	synergy_links.clear()
-	item_star_hits.clear()
-	relic_amps.clear()
-	relic_combo_ids.clear()
+	has_weapon = gear_slots.get("launcher", null) != null
+	has_armor = gear_slots.get("hull", null) != null
+	has_offhand = gear_slots.get("shield", null) != null
+	has_boots = gear_slots.get("charm", null) != null
 
-	var perk_seen: Dictionary = {}
-
-	# Phase 1: Evaluate unified backpack adjacency combos & Ring amps
-	var n_items: int = placed_items.size()
-	for entry: Dictionary in placed_items:
-		var r_item: ItemData = entry.get("item", null) as ItemData
-		if r_item == null:
-			continue
-		if int(r_item.rarity) > highest_rarity:
-			highest_rarity = int(r_item.rarity)
-		relic_amps[r_item.id] = 1.0 + float(int(r_item.rarity)) * 0.15
-		relic_combo_ids[r_item.id] = []
-
-	var combo_registry: Dictionary = {}
-	var link_col := Color(0.76, 0.56, 0.18, 1.0)
-	for i in range(n_items):
-		var item_a: ItemData = placed_items[i].get("item", null) as ItemData
-		if item_a == null:
-			continue
-		var pos_a: Vector2i = placed_items[i].get("pos", Vector2i.ZERO)
-		for j in range(i + 1, n_items):
-			var item_b: ItemData = placed_items[j].get("item", null) as ItemData
-			if item_b == null:
-				continue
-			var pos_b: Vector2i = placed_items[j].get("pos", Vector2i.ZERO)
-			if not ItemData.are_items_adjacent(item_a, pos_a, item_b, pos_b):
-				continue
-			var combo: Dictionary = ItemData.get_combo_between(item_a, item_b)
-			if combo.is_empty():
-				continue
-
-			var amp_val: float = float(combo.get("ring_amp", 0.0))
-			if amp_val > 0.0:
-				var target_item: ItemData = item_b if item_a.slot_type == ItemData.SlotType.RING else item_a
-				relic_amps[target_item.id] = float(relic_amps.get(target_item.id, 1.0)) + amp_val
-
-			attack_damage += float(combo.get("atk", 0.0))
-			max_hp += float(combo.get("hp", 0.0))
-			move_speed += float(combo.get("spd", 0.0))
-
-			var cid: String = str(combo.get("id", ""))
-			if not cid.is_empty():
-				(relic_combo_ids[item_a.id] as Array).append(cid)
-				(relic_combo_ids[item_b.id] as Array).append(cid)
-
-			var cname: String = str(combo.get("name", "Combo"))
-			var cdesc: String = str(combo.get("desc", ""))
-			_register_combo(combo_registry, cname, cdesc, [item_a.id, item_b.id], link_col)
-			item_star_hits[item_a.id] = int(item_star_hits.get(item_a.id, 0)) + 1
-			item_star_hits[item_b.id] = int(item_star_hits.get(item_b.id, 0)) + 1
-			var center_a: Vector2 = Vector2(pos_a) + Vector2(item_a.get_grid_size()) * 0.5
-			var center_b: Vector2 = Vector2(pos_b) + Vector2(item_b.get_grid_size()) * 0.5
-			synergy_links.append({
-				"from_item": item_a,
-				"to_item": item_b,
-				"from_cell": center_a,
-				"to_cell": center_b,
-				"name": cname,
-				"desc": cdesc,
-				"color": link_col,
-			})
-
-	# Phase 2: Sum all placed items' own modifiers (amplified by Rings)
-	for entry: Dictionary in placed_items:
-		var item: ItemData = entry.get("item", null) as ItemData
+	for key in gear_slots.keys():
+		var item: ItemData = gear_slots[key] as ItemData
 		if item == null:
 			continue
-		match item.slot_type:
-			ItemData.SlotType.WEAPON: has_weapon = true
-			ItemData.SlotType.BOOTS: has_boots = true
-			ItemData.SlotType.ARMOR: has_armor = true
-			ItemData.SlotType.HELM: has_helm = true
-			ItemData.SlotType.OFFHAND: has_offhand = true
-
-		var mult: float = 1.0
-		if float(relic_amps.get(item.id, 1.0)) > 1.30:
-			mult = 1.35
+		if int(item.rarity) > highest_rarity:
+			highest_rarity = int(item.rarity)
 		var mods: Dictionary = item.modifiers
-		max_hp += round(float(mods.get("max_hp", 0.0)) * mult)
-		attack_damage += round(float(mods.get("attack_damage", 0.0)) * mult)
-		move_speed += round(float(mods.get("move_speed", 0.0)) * mult)
-		bonus_range_tiers += int(round(float(mods.get("attack_range", 0.0))))
-		_apply_special_perk(item.special_perk, perk_seen)
+		attack_damage += float(mods.get("attack_damage", 0.0))
+		max_hp += float(mods.get("max_hp", 0.0))
+		shield_per_loop += int(round(float(mods.get("shield_per_loop", 0.0))))
+		regen_per_loop += int(round(float(mods.get("regen_per_loop", 0.0))))
+		move_speed += float(mods.get("move_speed", 0.0))
+		balls_per_salvo += int(round(float(mods.get("extra_balls", 0.0))))
+		max_bounces += int(round(float(mods.get("extra_bounces", 0.0))))
+		extra_paddle_w += float(mods.get("paddle_width", 0.0))
+		splash_radius = maxf(splash_radius, float(mods.get("splash_radius", 0.0)))
+		pierce_count += int(round(float(mods.get("pierce", 0.0))))
+		crit_chance += float(mods.get("crit_chance", 0.0))
 
-	# Phase 3: Apply acquired Hades/VS skills
-	var r_dodge: int = int(skills.get("dodge_roll", 0))
-	if r_dodge > 0:
-		has_dodge_roll = true
-		dodge_roll_rank = maxi(dodge_roll_rank, r_dodge)
-		_add_perk_tag(perk_seen, "Zryw Skrzydeł" if r_dodge == 1 else "Zryw Skrzydeł %d" % r_dodge)
+	# Board tile bonuses from Loop Hero arena grid
+	board_meadow_heal = int(board_bonuses.get("meadow_heal", 0))
+	board_forge_atk = int(board_bonuses.get("forge_atk", 0))
+	board_quarry_hp = int(board_bonuses.get("quarry_hp", 0))
+	board_beacon_bounces = int(board_bonuses.get("beacon_bounces", 0))
+	board_beacon_count = int(board_bonuses.get("beacon_count", board_beacon_bounces))
 
-	var r_shock: int = int(skills.get("shockwave_slash", 0))
-	if r_shock > 0:
-		has_shockwave = true
-		shockwave_rank += r_shock
-		_add_perk_tag(perk_seen, "Fala Piór" if r_shock == 1 else "Fala Piór %d" % r_shock)
+	attack_damage += float(board_forge_atk)
+	max_hp += float(board_quarry_hp)
+	max_bounces += board_beacon_bounces
+	regen_per_loop += board_meadow_heal
+	gear_speed_mult += float(board_beacon_count) * 0.12
 
-	var r_shield: int = int(skills.get("auto_shield", 0))
-	if r_shield > 0:
-		has_auto_shield = true
-		auto_shield_rank += r_shield
-		_add_perk_tag(perk_seen, "Puchowa Osłona")
-
-	var r_blade: int = int(skills.get("blade_throw", 0))
-	if r_blade > 0:
-		has_blade_throw = true
-		blade_throw_rank = r_blade
-		_add_perk_tag(perk_seen, "Rzut Piórem" if r_blade == 1 else "Rzut Piórem %d" % r_blade)
-
-	var r_swift: int = int(skills.get("swift_step", 0))
-	if r_swift > 0:
-		move_speed += float(r_swift) * 2.0
-
-	var r_heavy: int = int(skills.get("heavy_arm", 0))
-	if r_heavy > 0:
-		attack_damage += float(r_heavy) * 1.0
-		bonus_range_tiers += r_heavy
-
-	var r_vit: int = int(skills.get("vitality", 0))
-	if r_vit > 0:
-		max_hp += float(r_vit) * 4.0
-
-	var r_quick: int = int(skills.get("quick_swing", 0))
-	var r_wide: int = int(skills.get("wide_cleave", 0))
-	if r_wide > 0:
-		attack_damage += float(r_wide) * 1.0
-	var r_leech: int = int(skills.get("life_leech", 0))
-	if r_leech > 0:
-		life_leech_per_kill = float(r_leech) * 1.0
-
-	# Populate readable skill_tags for ALL acquired skills (active & passive)
-	for sid_var in skills.keys():
-		var sid: String = str(sid_var)
-		var rank: int = int(skills.get(sid_var, 0))
-		if rank <= 0:
-			continue
-		var sdef: Dictionary = SkillPool.get_skill_def(sid)
-		if sdef.is_empty():
-			continue
-		var sname: String = str(sdef.get("name", sid))
-		var roman: PackedStringArray = ["", "I", "II", "III", "IV", "V"]
-		var lbl: String = sname if rank == 1 else "%s %s" % [sname, roman[mini(rank, 5)]]
-		skill_tags.append({"label": lbl, "kind": str(sdef.get("kind", "passive")), "desc": str(sdef.get("desc", ""))})
-
-	for c_name: String in combo_registry.keys():
-		active_combos.append(combo_registry[c_name])
-
-	max_hp = clampf(max_hp, 6.0, 99.0)
+	max_hp = clampf(round(max_hp), 6.0, 120.0)
 	attack_damage = clampf(attack_damage, 1.0, 40.0)
 	move_speed = clampf(move_speed, 2.0, 16.0)
-	attack_range = clampf(BASE_ATTACK_RANGE + float(bonus_range_tiers) * RANGE_PX_PER_TIER, 60.0, 195.0)
-	cleave_arc_deg = 85.0 + float(r_wide) * 32.0 + (20.0 if has_weapon else 0.0)
+	balls_per_salvo = clampi(balls_per_salvo, 1, 5)
+	max_bounces = clampi(max_bounces, 5, 22)
+	shield_per_loop = clampi(shield_per_loop, 0, 25)
+	regen_per_loop = clampi(regen_per_loop, 0, 20)
+	pierce_count = clampi(pierce_count, 0, 4)
+	crit_chance = clampf(crit_chance, 0.0, 0.65)
 
 	bonus_hp = max_hp - BASE_MAX_HP
 	bonus_attack = attack_damage - BASE_ATTACK
 	bonus_speed = move_speed - BASE_MOVE_SPEED
-	attack_interval = clampf(BASE_ATTACK_INTERVAL * pow(0.85, r_quick) - bonus_speed * 0.025, 0.34, 1.15)
-	fire_interval = attack_interval
 
 	orb_damage = maxf(1.0, attack_damage)
-	orb_speed = clampf(245.0 + bonus_speed * 14.0, 220.0, 390.0)
-	paddle_width = clampf(126.0 + bonus_hp * 2.5 + (14.0 if has_offhand else 0.0), 108.0, 224.0)
-
-
-func _apply_special_perk(perk: String, perk_seen: Dictionary) -> void:
-	if perk.is_empty():
-		return
-	match perk:
-		"dodge_roll":
-			has_dodge_roll = true
-			dodge_roll_rank = maxi(dodge_roll_rank, 1)
-			_add_perk_tag(perk_seen, "Zryw Skrzydeł")
-		"double_shot":
-			has_double_shot = true
-			has_shockwave = true
-			shockwave_rank = maxi(shockwave_rank, 1)
-			_add_perk_tag(perk_seen, "Fala Piór")
-		"auto_shield":
-			has_auto_shield = true
-			auto_shield_rank = maxi(auto_shield_rank, 1)
-			_add_perk_tag(perk_seen, "Puchowa Osłona")
-		"ricochet":
-			has_ricochet = true
-			_add_perk_tag(perk_seen, "Odbicie")
-
-
-func _add_perk_tag(seen: Dictionary, label: String) -> void:
-	if not seen.has(label):
-		seen[label] = true
-		active_perks.append(label)
-
-
-func _register_combo(registry: Dictionary, c_name: String, c_desc: String, item_ids: Array, col: Color) -> void:
-	if not registry.has(c_name):
-		registry[c_name] = {"name": c_name, "desc": c_desc, "items": item_ids, "color": col}
+	orb_speed = clampf((330.0 + bonus_speed * 14.0) * gear_speed_mult, 290.0, 560.0)
+	paddle_width = clampf(108.0 + extra_paddle_w + minf(24.0, bonus_hp * 0.7), 96.0, 190.0)
+	map_heal = float(regen_per_loop)

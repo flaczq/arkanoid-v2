@@ -2,36 +2,27 @@ class_name SaveManager
 extends RefCounted
 
 const SAVE_PATH: String = "user://arpgnoid_v2_save.json"
-const SAVE_VERSION: int = 12
+const SAVE_VERSION: int = 13
 
 
-static func save_game(map_num: int, score: int, hero_hp: float, inv: InventorySystem, art_style: String) -> void:
+static func save_game(
+	loop_num: int,
+	boss_progress: float,
+	score: int,
+	hero_hp: float,
+	inv: InventorySystem,
+	board_tiles: Array = []
+) -> void:
 	if inv == null:
 		return
 
-	var unlocked_arr: Array = []
-	for b: bool in inv.unlocked_cells:
-		unlocked_arr.append(b)
-
 	var gear_dict: Dictionary = {}
-	for gkey: String in InventorySystem.GEAR_KEYS:
+	for gkey: String in InventorySystem.LOOP_GEAR_KEYS:
 		var gitem: ItemData = inv.get_gear(gkey)
 		if gitem != null:
 			gear_dict[gkey] = gitem.to_dict()
 		else:
 			gear_dict[gkey] = null
-
-	var placed_arr: Array = []
-	for entry: Dictionary in inv.placed_items:
-		var item: ItemData = entry.get("item", null) as ItemData
-		if item == null:
-			continue
-		var pos: Vector2i = entry.get("pos", Vector2i.ZERO)
-		placed_arr.append({
-			"item": item.to_dict(),
-			"x": pos.x,
-			"y": pos.y,
-		})
 
 	var stash_arr: Array = []
 	for item_variant in inv.stash:
@@ -41,18 +32,21 @@ static func save_game(map_num: int, score: int, hero_hp: float, inv: InventorySy
 		else:
 			stash_arr.append(null)
 
+	var hand_arr: Array = []
+	for card: TileCardData in inv.card_hand:
+		if card != null:
+			hand_arr.append(card.to_dict())
+
 	var payload: Dictionary = {
 		"version": SAVE_VERSION,
-		"map_num": map_num,
+		"loop_num": loop_num,
+		"boss_progress": boss_progress,
 		"score": score,
 		"hero_hp": hero_hp,
-		"art_style": art_style,
-		"runic_shards": inv.runic_shards,
-		"unlocked_cells": unlocked_arr,
 		"gear_slots": gear_dict,
-		"placed_items": placed_arr,
 		"stash": stash_arr,
-		"acquired_skills": inv.acquired_skills.duplicate(true),
+		"card_hand": hand_arr,
+		"board_tiles": board_tiles,
 	}
 
 	var f: FileAccess = FileAccess.open(SAVE_PATH, FileAccess.WRITE)
@@ -81,54 +75,35 @@ static func apply_inventory_save(inv: InventorySystem, data: Dictionary) -> void
 	if inv == null or data.is_empty():
 		return
 
-	var ul_raw: Variant = data.get("unlocked_cells", [])
-	if ul_raw is Array and (ul_raw as Array).size() == InventorySystem.GRID_CELLS:
-		var ul: Array = ul_raw as Array
-		for i in InventorySystem.GRID_CELLS:
-			inv.unlocked_cells[i] = bool(ul[i])
-
-	inv.gear_slots = {"helm": null, "weapon": null, "armor": null, "offhand": null, "boots": null}
+	inv.gear_slots = {"launcher": null, "hull": null, "shield": null, "charm": null}
 	var g_raw: Variant = data.get("gear_slots", {})
 	if g_raw is Dictionary:
 		var gd: Dictionary = g_raw as Dictionary
-		for gkey: String in InventorySystem.GEAR_KEYS:
+		for gkey: String in InventorySystem.LOOP_GEAR_KEYS:
 			var it_raw: Variant = gd.get(gkey, null)
 			if it_raw is Dictionary:
 				inv.gear_slots[gkey] = ItemData.from_dict(it_raw as Dictionary)
 
-	inv.placed_items.clear()
-	var pl_raw: Variant = data.get("placed_items", [])
-	if pl_raw is Array:
-		for entry_raw in (pl_raw as Array):
-			if not (entry_raw is Dictionary):
-				continue
-			var ed: Dictionary = entry_raw as Dictionary
-			var item_raw: Variant = ed.get("item", null)
-			if item_raw is Dictionary:
-				var item: ItemData = ItemData.from_dict(item_raw as Dictionary)
-				var pos := Vector2i(int(ed.get("x", 0)), int(ed.get("y", 0)))
-				inv.placed_items.append({"item": item, "pos": pos})
-
+	inv.stash.resize(InventorySystem.STASH_SIZE)
+	for i in InventorySystem.STASH_SIZE:
+		inv.stash[i] = null
 	var st_raw: Variant = data.get("stash", [])
 	if st_raw is Array:
 		var st: Array = st_raw as Array
-		for i in InventorySystem.STASH_SIZE:
-			if i < st.size() and st[i] is Dictionary:
+		for i in mini(st.size(), InventorySystem.STASH_SIZE):
+			if st[i] is Dictionary:
 				inv.stash[i] = ItemData.from_dict(st[i] as Dictionary)
-			else:
-				inv.stash[i] = null
 
-	inv.runic_shards = int(data.get("runic_shards", 0))
-	inv.acquired_skills.clear()
-	var sk_raw: Variant = data.get("acquired_skills", {})
-	if sk_raw is Dictionary:
-		for k in (sk_raw as Dictionary).keys():
-			inv.acquired_skills[str(k)] = int((sk_raw as Dictionary)[k])
-	inv._recalculate_stats(false)
-	inv.stats_changed.emit(inv.stats)
-	inv.shards_changed.emit(inv.runic_shards)
-	inv.skills_changed.emit(inv.acquired_skills)
+	inv.card_hand.clear()
+	var ch_raw: Variant = data.get("card_hand", [])
+	if ch_raw is Array:
+		for c_raw in (ch_raw as Array):
+			if c_raw is Dictionary:
+				inv.card_hand.append(TileCardData.from_dict(c_raw as Dictionary))
+
+	inv.recalculate_stats()
 	inv.inventory_changed.emit()
+	inv.cards_changed.emit()
 
 
 static func clear_save() -> void:
